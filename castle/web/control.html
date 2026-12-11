@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>午夜鬼堡操作台</title>
+<style>
+/* 操作台：演出時 interactive 電腦上開著。大按鈕、目前段落、投票、OSC log。 */
+:root{color-scheme:dark;--bg:#0b0c12;--p:#14151e;--line:#2a2b38;--ink:#ebe3cb;--mute:#a7a08c;--gold:#f0c35a;--red:#d23a48;--ok:#5ab07a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
+.wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;padding:14px;max-width:1500px;margin:auto}
+.card{background:var(--p);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+h1{font-size:20px;margin:0 0 8px}h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:500}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button,select,input{font:inherit;color:var(--ink);background:#1c1d28;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+button{cursor:pointer}
+button.go{background:var(--gold);color:#14120c;border-color:var(--gold);font-weight:700;font-size:17px;padding:10px 22px}
+button.panic{background:var(--red);border-color:var(--red);font-weight:700}
+#seg{font-size:24px;font-weight:700}
+#bar{height:10px;background:#1c1d28;border-radius:5px;overflow:hidden;margin:8px 0}#bar i{display:block;height:100%;background:var(--gold);width:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;color:var(--mute)}.kv b{color:var(--ink);font-weight:500}
+#vote .opt{display:flex;align-items:center;gap:10px;margin:6px 0}#vote .opt span{flex:1}#vote .n{font-size:22px;font-weight:700;color:var(--gold);min-width:2ch;text-align:right}
+#log{height:52vh;overflow:auto;font:12.5px/1.45 ui-monospace,Menlo,monospace;background:#08090d;border-radius:8px;padding:8px;white-space:pre-wrap}
+#log .off{color:#6a6a78}#log .seg{color:var(--gold)}#log .err{color:var(--red)}
+.tg label{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
+#qr{width:120px;height:120px;background:#fff;border-radius:6px;padding:4px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div style="display:grid;gap:14px;align-content:start">
+ <div class="card">
+  <h1>午夜鬼堡操作台</h1>
+  <div class="btns"><button class="go" data-c="start">▶ 開始演出</button><button data-c="skip">⏭ 跳到下一段</button><button data-c="reset">↺ 回到待機</button><button class="panic" data-c="panic">■ 緊急停止</button><button data-c="resume" id="resume" style="display:none" title="interactive 當掉重開後，從存檔的進度接到下一扇門">↪ 接續上次進度</button><button data-c="resync" title="Arena／PD 重開或晚開時，把目前的畫面和底噪重送一次">⟳ 重送狀態</button></div>
+  <div style="margin-top:12px" id="seg">待機中</div>
+  <div id="bar"><i></i></div>
+  <div class="kv"><span>段落時間</span><b id="segt">–</b><span>走過的房間</span><b id="order">–</b><span>響對</span><b id="right">–</b><span>這場的把戲／驚嚇</span><b id="plan">–</b><span>手機連線</span><b id="phones">0</b></div>
+ </div>
+ <div class="card" id="vote"><h2>投票</h2><p style="color:var(--mute);margin:0">目前沒有投票</p></div>
+ <div class="card">
+  <h2>觀眾手機入口</h2>
+  <div class="row"><img id="qr" src="/api/qr.svg" alt="手機入口 QR code"><div><div id="url" style="font-size:18px"></div><p style="color:var(--mute);margin:4px 0 0">把這個 QR code 放進牆面入場畫面（BG 城堡大門的空白處）。</p></div></div>
+ </div>
+ <div class="card">
+  <h2>OSC 輸出（關掉的只會出現在 log 和模擬器）</h2>
+  <div class="tg" id="targets"></div>
+  <div class="row" style="margin-top:8px"><span style="color:var(--mute)">排練速度</span><select id="speed"><option>1</option><option>2</option><option>4</option><option>10</option><option>20</option><option>40</option></select><a href="/sim" target="_blank" style="color:var(--gold)">開模擬器 ↗</a></div>
+ </div>
+ <div class="card">
+  <h2>測試面板：單獨送一個聲音</h2>
+  <div class="row"><select id="tid"></select><label>方位 <input id="taz" type="number" value="0" step="15" style="width:5em"></label><label>頭頂 <input id="tel" type="checkbox"></label><label>破綻 <input id="ttell" type="checkbox"></label><button id="tplay">播放</button></div>
+  <div class="row" style="margin-top:8px"><button data-bell="good">正確的鐘</button><button data-bell="bad">走調的鐘</button><button data-bell="odd">亂敲一下</button></div>
+ </div>
+</div>
+<div class="card"><h2>Log（送出的 OSC 指令）</h2><div id="log" aria-live="off"></div></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+let ws,C;
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='start'&&running){if(window.confirm('演出進行中，確定要重新開始？'))send({cmd:'start',force:true});return}send({cmd:c})});
+let running=false;
+document.querySelectorAll('[data-bell]').forEach(b=>b.onclick=()=>send({cmd:'test',bell:b.dataset.bell}));
+$('tplay').onclick=()=>send({cmd:'test',id:$('tid').value,az:$('taz').value,el:$('tel').checked?1:0,tell:$('ttell').checked});
+$('speed').onchange=()=>send({cmd:'speed',x:$('speed').value});
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function status(s){
+  running=s.phase==='running';document.getElementById('resume').style.display=s.canResume?'':'none';
+  $('seg').textContent=s.seg||({standby:'待機中',stopped:'已緊急停止',done:'演出結束',running:'…'}[s.phase]);
+  $('bar').firstChild.style.width=s.segDur?Math.min(100,s.segT/s.segDur*100)+'%':0;
+  $('segt').textContent=s.segDur?`${fmt(s.segT)} / ${fmt(s.segDur)}`:'–';
+  $('order').textContent=s.order.length?s.order.map((r,i)=>`${r}（${s.picks[i]}）`).join(' → '):'–';
+  $('right').textContent=s.right.length?s.right.map(x=>x?'●':'✕').join(' ')+`　共 ${s.right.filter(Boolean).length} 次`:'–';
+  $('plan').textContent=`把戲在第 ${s.trickRoom} 間（選錯後下一間也有）；其他房間的驚嚇依序：${(s.scares||[]).join('、')}`;
+  $('speed').value=String(s.speed);
+  const v=s.vote;
+  $('vote').innerHTML='<h2>投票</h2>'+(v?`<p style="margin:0 0 4px">${v.title}　${v.open?'<b style="color:var(--ok)">開放中</b>':'尚未開放'}${v.forced?`　<b style="color:var(--red)">已指定 ${v.forced}</b>`:''}</p>`+v.opts.map(o=>`<div class="opt"><span>${o.label}</span><span class="n">${v.counts[o.k]}</span><button data-f="${o.k}">指定</button></div>`).join(''):'<p style="color:var(--mute);margin:0">目前沒有投票</p>');
+  $('vote').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>send({cmd:'force',k:b.dataset.f}));
+}
+function log(e){
+  const d=document.createElement('div');d.textContent=new Date(e.t).toLocaleTimeString('zh-TW',{hour12:false})+'  '+e.line;
+  d.className=e.line.startsWith('──')?'seg':e.line.startsWith('!!')?'err':e.sent?'':'off';
+  const L=$('log'),stick=L.scrollTop+L.clientHeight>=L.scrollHeight-20;L.appendChild(d);while(L.children.length>400)L.firstChild.remove();if(stick)L.scrollTop=L.scrollHeight;
+}
+function connect(){
+  ws=new WebSocket('ws://'+location.host+'/ws');
+  ws.onopen=()=>{$('log').innerHTML='';ws.send(JSON.stringify({hello:'control',key:new URLSearchParams(location.search).get('key')||''}))};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='phones')$('phones').textContent=m.n};
+  ws.onclose=()=>{$('seg').textContent='與 interactive 程式斷線，重新連線中…';setTimeout(connect,1500)};
+}
+fetch('/api/content').then(r=>r.json()).then(c=>{C=c;$('url').textContent=c.phoneURL;
+  $('tid').innerHTML=[...Object.keys(c.LINES).map(k=>`<option value="${k}">${k}　${c.LINES[k].text}</option>`),...Object.keys(c.SFX).map(k=>`<option value="${k}">${k}　${c.SFX[k].desc}</option>`)].join('');
+  $('targets').innerHTML=Object.entries(c.cfg.targets).map(([k,t])=>`<label><input type="checkbox" data-t="${k}" ${t.enabled?'checked':''}> ${k}（${t.host}:${t.port}）</label>`).join('');
+  $('targets').querySelectorAll('[data-t]').forEach(x=>x.onchange=()=>send({cmd:'target',name:x.dataset.t,on:x.checked}));
+  connect();});
+}
+</script>
+</body>
+</html>

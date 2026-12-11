@@ -1,0 +1,59 @@
+{
+  "_說明": "現場要改的設定都在這裡。IP 換成現場四台電腦的位址；enabled=false 的目標不會送出 OSC（只在模擬器看得到）。",
+  "http": {
+    "port": 8080
+  },
+  "targets": {
+    "pd": {
+      "enabled": true,
+      "host": "127.0.0.1",
+      "port": 9000,
+      "_說明": "sound 電腦（Mac）上的 Pure Data：pd/castle.pd"
+    },
+    "qlab": {
+      "enabled": false,
+      "host": "127.0.0.1",
+      "port": 53000,
+      "_說明": "sound 電腦上的 QLab；只有 soundVia 指到 qlab 的聲音才會送過去"
+    },
+    "wall": {
+      "enabled": false,
+      "host": "127.0.0.1",
+      "port": 7000,
+      "_說明": "wall 電腦的 Resolume Arena（Preferences → OSC → Input port）"
+    },
+    "floor": {
+      "enabled": false,
+      "host": "127.0.0.1",
+      "port": 7001,
+      "_說明": "floor 電腦的 Resolume Arena"
+    }
+  },
+  "soundVia": {
+    "default": "pd",
+    "_說明": "default 填 pd 或 qlab。個別聲音要改走 QLab，就把音檔 id 加進下面",
+    "qlab": []
+  },
+  "arena": {
+    "_說明": "Arena OSC 位址模板，{L}＝圖層、{C}＝格子（從 1 開始）。到現場用 Arena 的 OSC 監看確認後再改。",
+    "connect": "/composition/layers/{L}/clips/{C}/connect",
+    "clear": "/composition/layers/{L}/clear",
+    "opacity": "/composition/layers/{L}/video/opacity",
+    "rotate": "/composition/layers/{L}/video/effects/transform/rotationz",
+    "text": "/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text/params/lines",
+    "_note_text": "字幕圖層 Text Block 的文字參數位址：未實測，到現場用 Arena 的 Edit OSC 點那個文字欄位核對",
+    "brightness": "",
+    "_note_brightness": "「誰說話誰變亮」用：每個元素圖層加 Brightness 效果，填它的 OSC 位址（{L}＝圖層），0.5＝原本亮度。留空＝Arena 不做這個效果"
+  },
+  "show": {
+    "trickCount": 1,
+    "testMode": false,
+    "hauntChance": 0.8,
+    "devilGain": 0.6,
+    "maxSounds": 2
+  },
+  "phoneURL": "",
+  "_note_phoneURL": "留空＝自動偵測。有多張網卡時填完整網址，例如 http://192.168.1.10:8080/",
+  "controlKey": "",
+  "_note_controlKey": "留空＝不檢查。現場建議填一個密碼，操作台網址改成 /control?key=密碼，觀眾就算連同一個網路也按不到開始／停止"
+}

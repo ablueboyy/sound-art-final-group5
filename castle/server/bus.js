@@ -1,0 +1,247 @@
+// 指令匯流排：流程（engine）只呼叫這裡的高階指令，這裡負責翻成各台電腦聽得懂的 OSC，
+// 同時把同一個指令廣播給網頁模擬器，並記錄到操作台的 log。
+//
+//   engine ──> bus ──┬─> PD（sound 電腦）      /sound/...
+//                    ├─> QLab（sound 電腦）     /cue/<id>/start   （config.soundVia 指定的聲音）
+//                    ├─> Arena（wall 電腦）     /composition/layers/...
+//                    ├─> Arena（floor 電腦）    /composition/layers/...
+//                    └─> 網頁模擬器＋操作台 log  （WebSocket）
+'use strict';
+const osc = require('./osc');
+const fs = require('fs');
+const path = require('path');
+const SOUND_DIR = path.join(__dirname, '..', 'sound');
+// 同時最多幾個音效（不含背景音樂）。重要的優先：台詞、鐘 3 ＞ 線索、驚嚇、把戲 2 ＞ 其他氣氛音 1
+const PRI2 = new Set(['shriek', 'bang', 'steps_run', 'breath', 'slam', 'clock_odd', 'p_thanks']);
+const C = require('../show/content');
+
+class Bus {
+  constructor(config, hub) {
+    this.cfg = config;
+    this.hub = hub;
+    this.wallState = {};    // 圖層名 → 目前的 clip
+    this.floorState = {};
+    this.floor = { tint: null, shadow: null, arrows: {}, fx: null, dim: 0 };
+    this.wall = { bg: null, els: [], tone: null, fx: null };
+    this.amb = null;
+    this.spinTimer = null;
+    this.hlTimers = new Set();
+    this.subTimers = [];
+    this.active = [];       // 正在響的音效：{ id, pri, end, bell }
+    this.durCache = {};
+    for (const R of Object.values(C.ROOMS)) for (const o of Object.values(R.opts)) { PRI2.add(o.snd); PRI2.add(o.res); }
+  }
+  _dur(id) {               // 從 WAV 檔頭讀長度（秒）；換成正式錄音也會自動更新
+    const f = path.join(SOUND_DIR, id + '.wav');
+    try {
+      const st = fs.statSync(f), c = this.durCache[id];
+      if (c && c.m === st.mtimeMs) return c.d;
+      const b = fs.readFileSync(f); let rate = 48000, ch = 1, bits = 16, data = 0;
+      for (let i = 12; i < b.length - 8;) { const tag = b.toString('ascii', i, i + 4), n = b.readUInt32LE(i + 4);
+        if (tag === 'fmt ') { ch = b.readUInt16LE(i + 10); rate = b.readUInt32LE(i + 12); bits = b.readUInt16LE(i + 22); }
+        if (tag === 'data') { data = n; break; } i += 8 + n + (n & 1); }
+      const d = data / (rate * ch * bits / 8) || 3; this.durCache[id] = { m: st.mtimeMs, d }; return d;
+    } catch { return 3; }
+  }
+  _pri(id) { return C.LINES[id] ? 3 : PRI2.has(id) ? 2 : 1; }
+  // 已經有兩個在響：新的比較重要（或一樣重要且是線索以上）就把最不重要、最舊的淡出；否則新的不播
+  _admit(id, pri, dur, bell) {
+    const now = Date.now(), max = this.cfg.show.maxSounds ?? 2;
+    this.active = this.active.filter(a => a.end > now);
+    if (this.active.length >= max) {
+      const cand = this.active.filter(a => !a.bell).sort((a, b) => a.pri - b.pri || a.start - b.start)[0];
+      if (!cand || !(pri > cand.pri || (pri === cand.pri && pri >= 2))) { this.hub.log(`（同時太多聲音，略過 ${id}）`, false); return false; }
+      this.stop(cand.id, 150); this.active = this.active.filter(a => a !== cand);
+    }
+    this.active.push({ id, pri, start: now, end: now + dur * 1000 / (this.speed || 1), bell });   // 排練加速時，長度也跟著縮
+    return true;
+  }
+  killTimers() { clearInterval(this.spinTimer); this.spinTimer = null; this.hlTimers.forEach(clearTimeout); this.hlTimers.clear(); this._subClear(); }
+  _subClear() { this.subTimers.forEach(clearTimeout); this.subTimers = []; }
+  // Arena 的旋轉值：0–1 對應 −180°～+180°，0.5 才是 0°
+  _rot(deg) { return (((deg + 180) % 360 + 360) % 360) / 360; }
+
+  // ---------- 底層 ----------
+  _osc(target, address, args = [], quiet) {
+    const t = this.cfg.targets[target];
+    const line = `${target} ${address} ${args.map(a => a[1]).join(' ')}`.trim();
+    if (!quiet) this.hub.log(line, t && t.enabled);
+    if (t && t.enabled) osc.send(t.host, t.port, address, args);
+  }
+  _sim(msg) { this.hub.toSims(msg); }
+  _via(id) { return (this.cfg.soundVia.qlab || []).includes(id) ? 'qlab' : this.cfg.soundVia.default; }
+
+  // ---------- 聲音 ----------
+  // opts: az, el, gain, loop, tell（帶屋主的破綻：1＝回音＋叮、2＝只有回音；0.4 秒後從反方向再響一次＋叮，由 PD 做）
+  play(id, opts = {}) {
+    const line = C.LINES[id];
+    const az = opts.az ?? (line && line.az) ?? 0;
+    const el = opts.el ?? (line && line.el) ?? 0;
+    const gain = opts.gain ?? 1;
+    const loop = opts.loop ? 1 : 0, tell = opts.tell === 2 ? 2 : opts.tell ? 1 : 0;   // 1＝回音＋叮，2＝只有回音
+    if (!C.LINES[id] && !C.SFX[id]) this.hub.log('!! 未知的聲音 ' + id, false);
+    if (!this._admit(id, this._pri(id), this._dur(id) + (tell ? 0.5 : 0), false)) return;
+    if (this._via(id) === 'qlab') this._osc('qlab', `/cue/${id}/start`);
+    else this._osc('pd', '/sound/play', [['s', id], ['f', az], ['f', el], ['f', gain], ['i', loop], ['i', tell]]);
+    this._sim({ k: 'sound', cmd: 'play', id, az, el, gain, loop, tell });
+    if (line) this.subtitle(line);
+  }
+  // 字幕：一個字一個字出現。模擬器和手機自己照時間表打字；Arena 這邊由我們一個字一個字送文字過去。
+  caption(text) { this.subtitle({ who: 'caption', text }); }   // 只有字、沒有聲音
+  subtitle(line) {
+    const tt = C.typeTimes(line.text, line.who), msg = { who: line.who, text: line.text, at: tt.at, hold: tt.hold };
+    this._sim({ k: 'sub', ...msg });
+    this.hub.toPhones({ t: 'sub', ...msg }, true);
+    this._subClear();
+    const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1, chars = [...line.text];
+    if (!tpl || !this.cfg.targets.wall.enabled) return;
+    const send = s => osc.send(this.cfg.targets.wall.host, this.cfg.targets.wall.port, tpl.replace('{L}', L), [['s', s]]);
+    tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(chars.slice(0, i + 1).join('')), t * 1000)));
+    this.subTimers.push(setTimeout(() => send(' '), (tt.dur + tt.hold) * 1000));
+  }
+  stop(id, fade = 300) {
+    if (this._via(id) === 'qlab') this._osc('qlab', `/cue/${id}/stop`);
+    else this._osc('pd', '/sound/stop', [['s', id], ['f', fade]]);
+    this._sim({ k: 'sound', cmd: 'stop', id, fade });
+  }
+  ambience(id) {            // 換房間底噪（null＝停）
+    if (this.amb === id) return;
+    // 舊底噪走哪邊，就從哪邊停掉（PD 和 QLab 之間切換時不會留下舊的）
+    if (this.amb && this._via(this.amb) === 'qlab') this._osc('qlab', `/cue/${this.amb}/stop`);
+    if (id && this._via(id) === 'qlab') { this._osc('qlab', `/cue/${id}/start`); this._osc('pd', '/sound/amb', [['s', 'none']]); }
+    else this._osc('pd', '/sound/amb', [['s', id || 'none']]);
+    this.amb = id;
+    this._sim({ k: 'sound', cmd: 'amb', id });
+  }
+  bell(kind) {              // 'good' | 'bad' | 'odd'：PD 即時合成（主要的響聲約 2.5 秒，之後的餘音不算）
+    if (!this._admit('bell_' + kind, 3, 2.5, true)) return;
+    if (this._via('bell_' + kind) === 'qlab') this._osc('qlab', `/cue/bell_${kind}/start`);
+    else this._osc('pd', '/sound/bell', [['s', kind]]);
+    this._sim({ k: 'sound', cmd: 'bell', kind });
+  }
+  duck(level, ms) {         // 全場音量壓低（驚嚇前）
+    this._osc('pd', '/sound/duck', [['f', level], ['f', ms]]);
+    this._sim({ k: 'sound', cmd: 'duck', level, ms });
+  }
+  rotate(turns, secs) {     // 把戲：整個聲場繞觀眾轉
+    this._osc('pd', '/sound/rotate', [['f', turns], ['f', secs]]);
+    this._sim({ k: 'sound', cmd: 'rotate', turns, secs });
+  }
+  silence() {
+    this.active = [];
+    this._osc('pd', '/sound/allstop');
+    if (this.cfg.targets.qlab.enabled) this._osc('qlab', '/panic');   // /panic 會淡出；/stop 會留殘響
+    this.amb = null;
+    this._sim({ k: 'sound', cmd: 'allstop' });
+  }
+
+  // ---------- 牆面 ----------
+  // comp：{ bg, els:[], dim, red, moon, bright, dimEl }
+  show(comp) {
+    this.wall = { ...comp, els: comp.els || [], fx: this.wall.fx };
+    this._wallArena();
+    this._sim({ k: 'wall', state: this.wall });
+  }
+  wallSet(patch) {          // 部分修改：fx（'black' | 'redFlash' | null）、dim、red、moon、bright
+    this.wall = { ...this.wall, ...patch };
+    this._wallArena();
+    this._sim({ k: 'wall', state: this.wall });
+  }
+  hl(el, ms = 2500) {       // 誰的聲音響起，誰就微微變亮
+    const L = this._layerOf(C.WALL_LAYERS, el);
+    // Arena：元素平常是 100% 不透明，所以「變亮」要靠圖層的亮度效果。位址在 config.arena.brightness（到現場在每個元素圖層加 Brightness 效果後填入）；沒填就只有模擬器會亮
+    const tpl = this.cfg.arena.brightness;
+    if (L && tpl) { const a = tpl.replace('{L}', L); this._osc('wall', a, [['f', 0.75]]); const t = setTimeout(() => { this.hlTimers.delete(t); this._osc('wall', a, [['f', 0.5]]); }, ms); this.hlTimers.add(t); }
+    this._sim({ k: 'wallfx', fx: 'hl', el, ms });
+  }
+  shake() {                 // Arena 的晃動效果：到現場用 Arena 的 effect 綁定後補上位址
+    this.hub.log('wall (shake：待綁定 Arena 效果)', false);
+    this._sim({ k: 'wallfx', fx: 'shake' });
+  }
+
+  // ---------- 地板 ----------
+  // patch：{ tint:'hall'|'cellar'|'chapel'|null, shadow: az|null, arrows:{f,l,r: 'dim'|'on'|'gold'|'red'|null}, fx:'black'|'red'|null, dim:0–1 }
+  floorSet(patch) {
+    if (patch.arrows) patch = { ...patch, arrows: { ...this.floor.arrows, ...patch.arrows } };
+    this.floor = { ...this.floor, ...patch };
+    this._floorArena();
+    this._sim({ k: 'floor', state: this.floor });
+  }
+  floorSpin(turns, secs) {
+    clearInterval(this.spinTimer);
+    const L = C.FLOOR_LAYERS.findIndex(l => l.name === 'floor') + 1, t0 = Date.now();
+    this.spinTimer = setInterval(() => {
+      const p = Math.min(1, (Date.now() - t0) / (secs * 1000));
+      const deg = (360 * turns * p) % 360;
+      if (this.cfg.targets.floor.enabled) osc.send(this.cfg.targets.floor.host, this.cfg.targets.floor.port, this._addr('rotate', L), [['f', this._rot(deg)]]);
+      if (p >= 1) { clearInterval(this.spinTimer); this.spinTimer = null; if (this.cfg.targets.floor.enabled) osc.send(this.cfg.targets.floor.host, this.cfg.targets.floor.port, this._addr('rotate', L), [['f', this._rot(0)]]); }
+    }, 50);
+    this.hub.log(`floor 旋轉 ${turns} 圈 / ${secs} 秒（每 50ms 送一次 rotate）`, this.cfg.targets.floor.enabled);
+    this._sim({ k: 'floorfx', fx: 'spin', turns, secs });
+  }
+
+  // ---------- 手機（直接交給 hub） ----------
+  phones(msg, filter) { this.hub.toPhones(msg, filter); }
+
+  // 重送目前全部狀態（Arena 或 PD 比 interactive 晚開、重開機、或中途才打開某個目標時用）
+  resync(target) {        // target 省略＝全部；只開 wall 時不會讓 PD 的底噪從頭播
+    if (!target || target === 'wall') { this.wallState = {}; this._lastTone = null; this._lastDimL = 0; this._wallArena(); }
+    if (!target || target === 'floor') { this.floorState = {}; this._lastShadow = undefined; this._lastFloorLv = undefined; this._floorArena(); }
+    if (!target || target === 'pd' || target === 'qlab') { const a = this.amb; this.amb = undefined; this.ambience(a); }
+    this.hub.log('已重送全部狀態', true);
+  }
+
+  // ---------- Arena 對照 ----------
+  _addr(kind, L, Ccol) { return this.cfg.arena[kind].replace('{L}', L).replace('{C}', Ccol); }
+  _layerOf(layers, clip) { const i = layers.findIndex(l => l.clips.includes(clip)); return i < 0 ? 0 : i + 1; }
+  _apply(target, layers, want, state) {
+    layers.forEach((layer, i) => {
+      const L = i + 1;
+      const clip = want[layer.name] || null;
+      if (state[layer.name] === clip) return;
+      // connect／clear 是按鈕：送 1 再送 0，按鈕才會復位
+      const a = clip ? this._addr('connect', L, layer.clips.indexOf(clip) + 1) : this._addr('clear', L);
+      this._osc(target, a, [['i', 1]]); this._osc(target, a, [['i', 0]], true);
+      state[layer.name] = clip;
+    });
+  }
+  _wallArena() {
+    const w = this.wall, want = {};
+    const put = id => { if (!id) return; const L = C.WALL_LAYERS.find(l => l.clips.includes(id)); if (L) want[L.name] = id; else this.hub.log('!! 牆面沒有這個圖層 ' + id, false); };
+    put(w.bg); (w.els || []).forEach(put);
+    put(w.red ? 'redTint' : w.moon ? 'moonLight' : w.bright ? 'brightTint' : w.dim ? 'dimBlack' : null);
+    put('subtitle');                       // 字幕圖層一直開著，文字空的就看不到
+    put(w.fx);
+    this._apply('wall', C.WALL_LAYERS, want, this.wallState);
+    // 疊層的濃度、單一元素變暗
+    const toneL = C.WALL_LAYERS.findIndex(l => l.name === 'tone') + 1;
+    // 只有一個疊層：濃度和上面選的 clip 用同一個優先順序（紅 > 月光 > 亮 > 暗）
+    const level = w.red ? w.red : w.moon ? (w.moon === true || w.moon === 1 ? 0.5 : w.moon) : w.bright ? 0.3 : w.dim || 0;
+    if (level && this._lastTone !== level) { this._osc('wall', this._addr('opacity', toneL), [['f', level]]); this._lastTone = level; }
+    if (!level) this._lastTone = 0;
+    const dimL = w.dimEl ? this._layerOf(C.WALL_LAYERS, w.dimEl) : 0;
+    if (dimL !== (this._lastDimL || 0)) {
+      if (this._lastDimL) this._osc('wall', this._addr('opacity', this._lastDimL), [['f', 1]]);
+      if (dimL) this._osc('wall', this._addr('opacity', dimL), [['f', 0.45]]);
+      this._lastDimL = dimL;
+    }
+  }
+  _floorArena() {
+    const f = this.floor, want = { floor: f.fx === 'black' ? null : 'floor' };
+    if (f.tint) want.tint = 'tint_' + f.tint;
+    if (f.shadow != null && f.fx !== 'black') want.shadow = 'shadow';
+    const A = { f: 'arrowF', l: 'arrowL', r: 'arrowR' };
+    for (const k of ['f', 'l', 'r']) if (f.arrows[k] && f.fx !== 'black') want[A[k]] = 'arrow_' + f.arrows[k];
+    if (f.fx) want.fx = f.fx;
+    this._apply('floor', C.FLOOR_LAYERS, want, this.floorState);
+    if (f.shadow != null && f.shadow !== this._lastShadow) {
+      const L = C.FLOOR_LAYERS.findIndex(l => l.name === 'shadow') + 1;
+      this._osc('floor', this._addr('rotate', L), [['f', this._rot(f.shadow)]]);
+    }
+    this._lastShadow = f.shadow;
+    const L1 = 1, lv = f.dim ? 1 - f.dim : 1;
+    if (lv !== this._lastFloorLv) { this._osc('floor', this._addr('opacity', L1), [['f', lv]]); this._lastFloorLv = lv; }
+  }
+}
+
+module.exports = Bus;

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>午夜鬼堡模擬器</title>
+<style>
+/* 模擬器：收到跟 PD／Arena 一模一樣的指令，用網頁畫出牆面、地板，並用耳機模擬環繞聲。排練和開發用。 */
+:root{color-scheme:dark;--bg:#0b0c12;--p:#14151e;--line:#2a2b38;--ink:#ebe3cb;--mute:#a7a08c;--gold:#f0c35a;--red:#d23a48}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
+.wrap{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:14px;padding:14px;max-width:1600px;margin:auto}
+.screen{position:relative;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.screen svg{display:block;width:100%;height:auto;max-height:calc(100vh - 70px)}
+#wallBox{background:#000;display:flex;justify-content:center}
+.cap{font-size:13px;color:var(--mute);padding:4px 2px 0}
+#sub{position:absolute;left:8%;right:8%;top:9%;text-align:center;font:500 clamp(16px,2.4vw,34px)/1.4 "Noto Serif TC",serif;letter-spacing:.06em;text-shadow:0 0 8px #000,0 0 3px #000;pointer-events:none;min-height:1.4em}
+#sub.devil{color:#e9c27a}#sub.woman{color:#e8e1f0}#sub.prisoner{color:#c9d6c4}#sub.whisper,#sub.voice{color:#a9a9b8;font-style:italic}#sub.caption{color:#f3ead0;letter-spacing:.2em}
+#sub small{display:block;font-size:.45em;color:var(--mute);font-family:"Noto Sans TC",sans-serif;letter-spacing:0}
+.card{background:var(--p);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#phone{min-height:150px}
+#snd{height:180px;overflow:auto;font:12px/1.4 ui-monospace,monospace;color:var(--mute)}
+#unlock{position:fixed;top:12px;right:16px;z-index:9;font:inherit;font-size:16px;padding:8px 18px;border-radius:20px;border:0;background:var(--gold);color:#14120c;font-weight:700;cursor:pointer;box-shadow:0 0 0 4px #0b0c12}
+@keyframes shake{0%,100%{transform:translate(0)}25%{transform:translate(-8px,4px)}50%{transform:translate(7px,-5px)}75%{transform:translate(-4px,-3px)}}
+.shake{animation:shake .25s linear 2}
+#floorWrap{transition:transform linear}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<button id="unlock">🔊 開啟聲音（戴耳機）</button>
+<div class="wrap">
+ <div>
+  <div class="screen" id="wallBox"><svg id="wall" viewBox="0 0 1100 1000" role="img" aria-label="牆面"></svg><div id="sub" aria-live="polite"></div></div>
+  <div class="cap">牆面（wall 電腦的 Arena，1.1:1；上方 1/3 是字幕區）　<a href="/control" target="_blank" style="color:var(--gold)">操作台 ↗</a></div>
+ </div>
+ <div style="display:grid;gap:12px;align-content:start">
+  <div><div class="screen"><div id="floorWrap"><svg id="floor" viewBox="0 0 600 600" role="img" aria-label="地板"></svg></div></div><div class="cap">地板（floor 電腦的 Arena），上方＝前方</div></div>
+  <div class="card" id="phone"><div class="cap" style="padding:0 0 6px">手機會看到</div><div id="ph">—</div></div>
+  <div class="card"><div class="cap" style="padding:0 0 6px">聲音指令（PD 會收到的）</div><div id="snd"></div></div>
+ </div>
+</div>
+<script src="/art.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let C,ws;
+/* ---------- 畫面 ---------- */
+let wallState={els:[]},hlUntil={};
+// 字幕一個字一個字打出來（時間表由 interactive 送來，和打字聲同步）
+let subT=[];
+function typeOut(el,m,name){subT.forEach(clearTimeout);subT=[];const ch=[...m.text];el.className=m.who;el.textContent='';
+  m.at.forEach((t,i)=>subT.push(setTimeout(()=>{el.textContent=ch.slice(0,i+1).join('');if(name){const s=document.createElement('small');s.textContent=name;el.prepend(s)}},t*1000)));
+  subT.push(setTimeout(()=>el.textContent='',(m.at[m.at.length-1]+0.3+m.hold)*1000))}
+// 牆面用美術組的圖（web/img/<clip>.webp，tools/prepare_art.py 產生）：1:1 的圖放在 1.1:1 畫面的中間
+const IMG=c=>`/img/${c}.webp`,OWN=new Set(['qr','dimBlack','redTint','moonLight','brightTint','subtitle','black','redFlash']);
+const preload=[];
+function drawWall(){
+  const w=wallState,want=new Set([w.bg,...(w.els||[]),w.fx].filter(Boolean));
+  const full=(fill,op)=>`<rect width="1100" height="1000" fill="${fill}" opacity="${op}"/>`;
+  let s='';
+  for(const layer of C.WALL_LAYERS){
+    if(layer.name==='tone'){
+      if(w.dim)s+=full('#000',w.dim);
+      if(w.moon)s+=full('#24406a',(w.moon===true||w.moon===1?.5:w.moon)*.6);
+      if(w.red)s+=full('#6a0010',w.red);
+      if(w.bright)s+=full('#fff1cc',.1);
+      continue;
+    }
+    const clip=layer.clips.find(c=>want.has(c));if(!clip||clip==='subtitle')continue;
+    if(clip==='black'){s+=full('#000',1);continue}
+    if(clip==='redFlash'){s+=full('#a3000f',1);continue}
+    if(clip==='qr'){s+=`<rect x="440" y="70" width="220" height="220" rx="8" fill="#fff"/><image href="/api/qr.svg" x="450" y="80" width="200" height="200"/><text x="550" y="320" fill="#cfc6ab" font-size="22" text-anchor="middle" font-family="Noto Sans TC,sans-serif">掃描加入・調低亮度・關掉聲音</text>`;continue}
+    const hl=hlUntil[clip]>performance.now();
+    s+=`<image href="${IMG(clip)}" x="50" y="0" width="1000" height="1000" style="${w.dimEl===clip?'opacity:.45;':''}${hl?'filter:brightness(1.7) drop-shadow(0 0 20px #ffd27a);':''}transition:filter .4s"/>`;
+  }
+  $('wall').innerHTML=s;
+}
+let floorState={arrows:{}};
+function drawFloor(){
+  const f=floorState;
+  // 地板只亮中央一條路，兩側漸黑（美術組的設定），讓路看起來從牆面延伸到觀眾腳下
+  $('floor').innerHTML=ART.floorSVG({tint:f.tint?ART.T[f.tint]:null,shadow:f.shadow,arrows:f.arrows||{},dark:f.fx==='black',red:f.fx==='red',dim:f.dim>0})
+    +'<defs><linearGradient id="path" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".92"/><stop offset=".33" stop-color="#000" stop-opacity="0"/><stop offset=".67" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".92"/></linearGradient></defs><rect width="600" height="600" fill="url(#path)" pointer-events="none"/>';
+}
+/* ---------- 聲音（模擬 PD）：HRTF 定位，耳機聽 ---------- */
+let ac,master,buffers={},amb=null,voices=[],rot=0,rotAnim=null;
+async function buf(id){if(buffers[id])return buffers[id];const r=await fetch('/sound/'+id+'.wav');if(!r.ok)throw new Error('沒有音檔 '+id);return buffers[id]=await ac.decodeAudioData(await r.arrayBuffer())}
+function pos(p,az,el){const a=(az+rot)*Math.PI/180;const h=el?0.3:1;p.positionX.value=Math.sin(a)*h*2;p.positionZ.value=-Math.cos(a)*h*2;p.positionY.value=el?2:0}
+async function voice(id,az,el,gain,loop){
+  try{
+    const b=await buf(id),src=ac.createBufferSource(),g=ac.createGain(),p=new PannerNode(ac,{panningModel:'HRTF',distanceModel:'inverse',refDistance:1});
+    src.buffer=b;src.loop=!!loop;g.gain.value=gain;pos(p,az,el);src.connect(g).connect(p).connect(master);src.start();
+    const v={id,src,g,p,az,el};voices.push(v);src.onended=()=>voices=voices.filter(x=>x!==v);return v;
+  }catch(e){logS('!! '+e.message)}
+}
+function logS(t){const d=document.createElement('div');d.textContent=t;$('snd').prepend(d);while($('snd').children.length>60)$('snd').lastChild.remove()}
+function sound(m){
+  if(!ac)return;
+  if(m.cmd==='play'){
+    logS(`play ${m.id} az=${Math.round(m.az)} el=${m.el} g=${(+m.gain).toFixed(2)}${m.tell?' +破綻':''}`);
+    voice(m.id,m.az,m.el,m.gain,m.loop);
+    if(m.tell){setTimeout(()=>voice(m.id,(m.az+180)%360,m.el,m.gain*0.18,0),400);if(m.tell===1)setTimeout(()=>voice('ding',Math.random()*360,1,0.2,0),650)}
+  }else if(m.cmd==='stop'){voices.filter(v=>v.id===m.id).forEach(v=>{v.g.gain.setTargetAtTime(0,ac.currentTime,m.fade/3000);v.src.stop(ac.currentTime+m.fade/1000+.05)})}
+  else if(m.cmd==='amb'){logS('amb '+m.id);if(amb){const a=amb;a.g.gain.setTargetAtTime(0,ac.currentTime,.4);a.src.stop(ac.currentTime+2)}amb=null;if(m.id)voice(m.id,0,0,0.35,1).then(v=>{if(v){voices=voices.filter(x=>x!==v);amb=v}})}
+  else if(m.cmd==='bell'){logS('bell '+m.kind);voice(m.kind==='good'?'bell_good':m.kind==='bad'?'bell_bad':'clock_odd',0,1,1,0)}
+  else if(m.cmd==='duck'){master.gain.cancelScheduledValues(ac.currentTime);master.gain.setValueAtTime(master.gain.value,ac.currentTime);master.gain.linearRampToValueAtTime(m.level,ac.currentTime+m.ms/1000)}
+  else if(m.cmd==='rotate'){const t0=performance.now(),dur=m.secs*1000;cancelAnimationFrame(rotAnim);const step=()=>{const p=Math.min(1,(performance.now()-t0)/dur);rot=360*m.turns*p;voices.forEach(v=>pos(v.p,v.az,v.el));if(p<1)rotAnim=requestAnimationFrame(step);else rot=0};step()}
+  else if(m.cmd==='allstop'){voices.forEach(v=>{try{v.src.stop()}catch{}});voices=[];if(amb){try{amb.src.stop()}catch{}amb=null}master.gain.value=1}
+}
+/* ---------- 手機 ---------- */
+function phone(m){
+  const t={idle:'待機：蠟燭',vote:`${m.open?'投票中':'選項（還不能按）'}：${m.title}　${(m.opts||[]).map(o=>o.label).join(' ／ ')}`,close:'投票結束：'+m.chosen,candle:'燭火：'+m.fx,frag:'碎片（分給不同手機）：'+(m.lines||[]).join('｜'),bells:'鐘聲：'+(m.list||[]).map(x=>x==null?'○':x?'●':'✕').join(' '),scare:'全紅閃一下、燭火熄滅',end:(m.escaped?'結局：逃出去':'結局：留下來')+'　'+(m.reasons||[]).map(r=>(r.right?'●':'✕')+r.room).join(' ')}[m.t];
+  if(t)$('ph').textContent=t;
+}
+/* ---------- 連線 ---------- */
+function handle(m){
+  if(m.k==='wall'){wallState=m.state;drawWall()}
+  else if(m.k==='wallfx'){if(m.fx==='hl'){hlUntil[m.el]=performance.now()+m.ms;drawWall();setTimeout(drawWall,m.ms+20)}else if(m.fx==='shake'){const b=$('wallBox');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}}
+  else if(m.k==='floor'){floorState=m.state;drawFloor()}
+  else if(m.k==='floorfx'&&m.fx==='spin'){const w=$('floorWrap');w.style.transition='none';w.style.transform='rotate(0)';void w.offsetWidth;w.style.transition=`transform ${m.secs}s ease-in-out`;w.style.transform=`rotate(${360*m.turns}deg)`;setTimeout(()=>{w.style.transition='none';w.style.transform='rotate(0)'},m.secs*1000+50)}
+  else if(m.k==='sound')sound(m);
+  else if(m.k==='sub')typeOut($('sub'),m,{devil:'',caller:'電話',woman:'女人',prisoner:'地窖裡的人',voice:'樓梯的聲音',whisper:'耳語'}[m.who]||'');
+  else if(m.k==='phone')phone(m.msg);
+}
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>ws.send(JSON.stringify({hello:'sim'}));ws.onmessage=e=>handle(JSON.parse(e.data));ws.onclose=()=>setTimeout(connect,1500)}
+$('unlock').onclick=()=>{ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);$('unlock').remove()};
+fetch('/api/content').then(r=>r.json()).then(c=>{C=c;C.WALL_LAYERS.flatMap(l=>l.clips).filter(x=>!OWN.has(x)).forEach(x=>{const i=new Image();i.src=IMG(x);preload.push(i)});drawWall();drawFloor();connect()});   // 先把圖都載入，換畫面才不會閃
+}
+</script>
+</body>
+</html>

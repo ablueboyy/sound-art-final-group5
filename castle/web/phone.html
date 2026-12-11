@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#08080c">
+<title>午夜鬼堡</title>
+<style>
+/* 觀眾手機：一根蠟燭＋投票。字大、按鈕大，在黑暗裡單手操作。 */
+:root{color-scheme:dark;--bg:#08080c;--ink:#ebe3cb;--mute:#8f8a78;--gold:#f0c35a;--red:#d23a48}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(20px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));overflow:hidden;transition:background .1s}
+body.scare{background:#6a0008}
+#top{min-height:3.2em;text-align:center;color:var(--mute);font-size:16px}
+#frag{display:none;max-width:22em;padding:12px 16px;border:1px solid #3a3528;border-radius:4px;background:#14120c;color:#d8cfb4;font-family:"Noto Serif TC",serif;font-size:19px;transform:rotate(-1.5deg)}
+#candle{position:relative;width:120px;height:240px;margin:auto}
+#flame{position:absolute;left:50%;bottom:150px;width:34px;height:70px;margin-left:-17px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:radial-gradient(ellipse at 50% 70%,#fff6c8 0 22%,#ffc35a 45%,#e8661e 75%,transparent 78%);transform-origin:50% 100%;animation:flick 1.6s ease-in-out infinite;filter:drop-shadow(0 0 22px #ff9a3c)}
+#glow{position:absolute;left:50%;bottom:120px;width:300px;height:300px;margin-left:-150px;border-radius:50%;background:radial-gradient(circle,#ff9a3c33,transparent 65%);pointer-events:none}
+#wax{position:absolute;left:50%;bottom:0;width:46px;height:150px;margin-left:-23px;background:linear-gradient(90deg,#d9d0b8,#f3ecd8 45%,#c9bfa5);border-radius:6px 6px 2px 2px}
+@keyframes flick{0%,100%{transform:scale(1,1) rotate(-1deg)}50%{transform:scale(.94,1.05) rotate(1.5deg)}}
+@keyframes tremble{0%,100%{transform:translateX(0) scale(1)}20%{transform:translateX(-7px) scale(.8,1.1)}40%{transform:translateX(6px) scale(1.1,.85)}60%{transform:translateX(-5px)}80%{transform:translateX(4px) scale(.9,1.05)}}
+.tremble #flame{animation:tremble .5s linear 2}
+.out #flame,.out #glow{opacity:0;transition:opacity .3s}
+.big #flame{transform:scale(1.5);animation:none}.big #glow{transform:scale(1.6)}
+.dim #flame{transform:scale(.45);opacity:.5;animation:none;transition:all .4s}.dim #glow{opacity:.15}
+#frag small{display:block;margin-top:6px;font:13px system-ui,sans-serif;color:var(--mute);transform:none}
+.bar{height:4px;border-radius:2px;background:var(--gold);opacity:.55;margin-top:6px;transition:width .4s;width:0}
+#why{display:none;max-width:24em;text-align:left;font-size:15px;color:#cfc6ab;gap:8px}
+#why b.g{color:var(--gold)}#why b.r{color:var(--red)}
+#vote{width:100%;max-width:420px;display:grid;gap:12px}
+#vote h2{font:600 20px "Noto Serif TC",serif;text-align:center;margin-bottom:2px}
+#vote button{display:block;width:100%;font:inherit;font-size:21px;padding:18px 12px;border-radius:12px;border:1.5px solid #3a3a46;background:#16161e;color:var(--ink)}
+#vote button:disabled{opacity:.45}
+#vote button.on{border-color:var(--gold);background:#2a2412;color:var(--gold)}
+#vote button.chosen{border-color:var(--gold);background:var(--gold);color:#14120c}
+#bells{display:none;gap:18px;font-size:36px;justify-content:center}
+#bells span.g{color:var(--gold)}#bells span.r{color:var(--red)}#bells span.n{color:#333}
+#gate{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;z-index:5}
+#gate h1{font:900 34px "Noto Serif TC",serif}
+#gate p{color:var(--mute);max-width:20em}
+#gate button{font:inherit;font-size:22px;padding:16px 40px;border-radius:40px;border:0;background:var(--gold);color:#14120c;font-weight:700}
+#sub{min-height:2.8em;max-width:20em;text-align:center;font:500 18px/1.5 "Noto Serif TC",serif;letter-spacing:.05em}
+#sub.devil{color:#e9c27a}#sub.woman{color:#e8e1f0}#sub.prisoner{color:#c9d6c4}#sub.whisper,#sub.voice{color:#a9a9b8;font-style:italic}#sub.caption{color:#f3ead0;letter-spacing:.2em}
+#net{position:fixed;top:6px;right:10px;font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="gate"><h1>午夜鬼堡</h1><p>請把螢幕亮度調低、聲音關掉。<br>演出中有突然的巨大聲響與閃光。</p><button id="enter">點亮蠟燭</button></div>
+<div id="top"><p id="msg">蠟燭點亮了。請等待演出開始。</p><p id="frag"></p></div>
+<p id="sub" aria-live="polite"></p>
+<div id="candle"><div id="glow"></div><div id="flame"></div><div id="wax"></div></div>
+<div id="bells"></div>
+<div id="why"></div>
+<div id="vote"></div>
+<div id="net">●</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+let id=localStorage.getItem('castle-id');if(!id){id='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('castle-id',id)}
+let ws,mine=null,wake=null,fragT,closeT,subT=[];
+const candle=fx=>{document.body.classList.remove('tremble','out','big','dim');void document.body.offsetWidth;if(fx&&fx!=='normal')document.body.classList.add(fx);if(fx==='tremble'&&navigator.vibrate)navigator.vibrate([60,40,60])};
+function voteUI(m){
+  clearTimeout(closeT);mine=m.mine||null;
+  $('vote').innerHTML=`<h2>${m.title}</h2>`+m.opts.map(o=>`<button data-k="${o.k}" ${m.open?'':'disabled'} class="${o.k===mine?'on':''}${o.k===m.chosen?' chosen':''}">${o.label}<div class="bar"></div></button>`).join('');
+  $('msg').textContent=m.chosen?'決定了。':m.open?'按一下投票，時間內都可以改。':'仔細聽……等一下才能投票。';
+}
+$('vote').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;mine=b.dataset.k;ws&&ws.readyState===1&&ws.send(JSON.stringify({vote:mine}));[...$('vote').children].forEach(x=>x.classList&&x.classList.toggle('on',x.dataset&&x.dataset.k===mine))});
+function handle(m){
+  if(m.t==='idle'){$('vote').innerHTML='';$('bells').style.display='none';$('why').style.display='none';$('frag').style.display='none';$('msg').textContent='蠟燭點亮了。請等待演出開始。';candle('normal')}
+  else if(m.t==='vote')voteUI(m);
+  else if(m.t==='close'){[...$('vote').querySelectorAll('button')].forEach(b=>{b.disabled=true;b.classList.toggle('chosen',b.dataset.k===m.chosen)});$('msg').textContent='決定了。';clearTimeout(closeT);closeT=setTimeout(()=>{$('vote').innerHTML='';$('msg').textContent=''},4000)}
+  else if(m.t==='candle')candle(m.fx);
+  else if(m.t==='sub'){subT.forEach(clearTimeout);subT=[];const ch=[...m.text],el=$('sub');el.className=m.who;el.textContent='';m.at.forEach((t,i)=>subT.push(setTimeout(()=>el.textContent=ch.slice(0,i+1).join(''),t*1000)));subT.push(setTimeout(()=>el.textContent='',(m.at[m.at.length-1]+0.3+m.hold)*1000))}
+  else if(m.t==='tally')$('vote').querySelectorAll('button').forEach(b=>{const x=b.querySelector('.bar');if(x)x.style.width=Math.round((m.share[b.dataset.k]||0)*100)+'%'});
+  else if(m.t==='frag'){$('frag').innerHTML='';$('frag').append(m.text);$('frag').insertAdjacentHTML('beforeend','<small>這句只有你看得到。念出來。</small>');$('frag').style.display='block';clearTimeout(fragT);fragT=setTimeout(()=>$('frag').style.display='none',20000)}
+  else if(m.t==='bells'){$('bells').style.display='flex';$('bells').innerHTML=m.list.map(x=>x==null?'<span class="n">○</span>':x?'<span class="g">●</span>':'<span class="r">✕</span>').join('');$('vote').innerHTML='';$('msg').textContent='鐘聲……'}
+  else if(m.t==='scare'){document.body.classList.add('scare');candle('out');if(navigator.vibrate)navigator.vibrate(400);setTimeout(()=>{document.body.classList.remove('scare');candle('normal')},700)}
+  else if(m.t==='end'){$('vote').innerHTML='';$('msg').textContent=m.escaped?'天亮了。你們逃出來了。':'你們留在古堡裡了。';setTimeout(()=>candle('out'),m.escaped?3000:0);
+    if(m.reasons){const w=$('why');w.innerHTML='';m.reasons.forEach(r=>{const p=document.createElement('p');p.innerHTML=`<b class="${r.right?'g':'r'}">${r.right?'●':'✕'} ${r.room}</b> `;p.append(r.why||'');w.append(p)});w.style.display='grid'}}
+}
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onopen=()=>{ws.send(JSON.stringify({hello:'phone',id}));$('net').style.color='#4a7'};
+  ws.onmessage=e=>handle(JSON.parse(e.data));
+  ws.onclose=()=>{$('net').style.color='#d23a48';setTimeout(connect,1500)};
+}
+$('enter').onclick=async()=>{$('gate').remove();try{wake=await navigator.wakeLock?.request('screen')}catch{}};
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&wake!==null){try{wake=await navigator.wakeLock?.request('screen')}catch{}}});
+connect();
+}
+</script>
+</body>
+</html>

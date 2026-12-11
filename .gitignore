@@ -1,0 +1,7 @@
+# 可以重新產生的東西
+node_modules
+castle/dist/
+castle/logs/
+__pycache__/
+*.pyc
+.DS_Store
