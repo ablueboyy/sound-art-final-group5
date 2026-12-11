@@ -26,7 +26,7 @@ class Hub {
   }
   resendPhone(c, myVote) {
     const s = this.phoneState;
-    this._send(c, s.t === 'vote' ? { ...s, mine: myVote || null } : s);
+    this._send(c, s.t === 'vote' ? { ...s, mine: myVote || null, left: s.endsAt ? Math.max(0, (s.endsAt - Date.now()) / 1000) : null } : s);
     if (this.candle) this._send(c, this.candle);
   }
   log(line, sent) {

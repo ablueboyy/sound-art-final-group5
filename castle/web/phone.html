@@ -32,6 +32,9 @@ body.scare{background:#6a0008}
 #vote h2{font:600 20px "Noto Serif TC",serif;text-align:center;margin-bottom:2px}
 #vote button{display:block;width:100%;font:inherit;font-size:21px;padding:18px 12px;border-radius:12px;border:1.5px solid #3a3a46;background:#16161e;color:var(--ink)}
 #vote button:disabled{opacity:.45}
+#timer{height:3px;border-radius:2px;background:#3a3528;overflow:hidden;margin:2px 8px 4px}#timer i{display:block;height:100%;background:var(--gold);transform-origin:left;width:100%}
+#count{text-align:center;font:700 28px "Noto Serif TC",serif;color:var(--red);min-height:0;animation:beat 1s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.18)}}
 #vote button.on{border-color:var(--gold);background:#2a2412;color:var(--gold)}
 #vote button.chosen{border-color:var(--gold);background:var(--gold);color:#14120c}
 #bells{display:none;gap:18px;font-size:36px;justify-content:center}
@@ -58,18 +61,26 @@ body.scare{background:#6a0008}
 {
 const $=id=>document.getElementById(id);
 let id=localStorage.getItem('castle-id');if(!id){id='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('castle-id',id)}
-let ws,mine=null,wake=null,fragT,closeT,subT=[];
+let ws,mine=null,wake=null,fragT,closeT,countT,subT=[];
 const candle=fx=>{document.body.classList.remove('tremble','out','big','dim');void document.body.offsetWidth;if(fx&&fx!=='normal')document.body.classList.add(fx);if(fx==='tremble'&&navigator.vibrate)navigator.vibrate([60,40,60])};
 function voteUI(m){
   clearTimeout(closeT);mine=m.mine||null;
-  $('vote').innerHTML=`<h2>${m.title}</h2>`+m.opts.map(o=>`<button data-k="${o.k}" ${m.open?'':'disabled'} class="${o.k===mine?'on':''}${o.k===m.chosen?' chosen':''}">${o.label}<div class="bar"></div></button>`).join('');
+  clearInterval(countT);
+  const timer=m.open&&m.left&&!m.chosen?`<div id="timer"><i></i></div><div id="count"></div>`:'';
+  $('vote').innerHTML=`<h2>${m.title}</h2>${timer}`+m.opts.map(o=>`<button data-k="${o.k}" ${m.open?'':'disabled'} class="${o.k===mine?'on':''}${o.k===m.chosen?' chosen':''}">${o.label}<div class="bar"></div></button>`).join('');
   $('msg').textContent=m.chosen?'決定了。':m.open?'按一下投票，時間內都可以改。':'仔細聽……等一下才能投票。';
+  if(timer){   // 倒數：時間條慢慢縮短，最後 5 秒出現數字
+    const end=Date.now()+m.left*1000,bar=$('timer').firstChild;
+    bar.style.transition='none';bar.style.transform=`scaleX(1)`;void bar.offsetWidth;
+    bar.style.transition=`transform ${m.left}s linear`;bar.style.transform='scaleX(0)';
+    countT=setInterval(()=>{const s=Math.ceil((end-Date.now())/1000),c=$('count');if(!c)return clearInterval(countT);c.textContent=s<=5&&s>0?s:'';if(s<=0)clearInterval(countT)},200);
+  }
 }
-$('vote').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;mine=b.dataset.k;ws&&ws.readyState===1&&ws.send(JSON.stringify({vote:mine}));[...$('vote').children].forEach(x=>x.classList&&x.classList.toggle('on',x.dataset&&x.dataset.k===mine))});
+$('vote').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;mine=b.dataset.k;if(navigator.vibrate)navigator.vibrate(25);ws&&ws.readyState===1&&ws.send(JSON.stringify({vote:mine}));[...$('vote').children].forEach(x=>x.classList&&x.classList.toggle('on',x.dataset&&x.dataset.k===mine))});
 function handle(m){
   if(m.t==='idle'){$('vote').innerHTML='';$('bells').style.display='none';$('why').style.display='none';$('frag').style.display='none';$('msg').textContent='蠟燭點亮了。請等待演出開始。';candle('normal')}
   else if(m.t==='vote')voteUI(m);
-  else if(m.t==='close'){[...$('vote').querySelectorAll('button')].forEach(b=>{b.disabled=true;b.classList.toggle('chosen',b.dataset.k===m.chosen)});$('msg').textContent='決定了。';clearTimeout(closeT);closeT=setTimeout(()=>{$('vote').innerHTML='';$('msg').textContent=''},4000)}
+  else if(m.t==='close'){clearInterval(countT);$('timer')&&$('timer').remove();$('count')&&$('count').remove();[...$('vote').querySelectorAll('button')].forEach(b=>{b.disabled=true;b.classList.toggle('chosen',b.dataset.k===m.chosen)});$('msg').textContent='決定了。';clearTimeout(closeT);closeT=setTimeout(()=>{$('vote').innerHTML='';$('msg').textContent=''},4000)}
   else if(m.t==='candle')candle(m.fx);
   else if(m.t==='sub'){subT.forEach(clearTimeout);subT=[];const ch=[...m.text],el=$('sub');el.className=m.who;el.textContent='';m.at.forEach((t,i)=>subT.push(setTimeout(()=>el.textContent=ch.slice(0,i+1).join(''),t*1000)));subT.push(setTimeout(()=>el.textContent='',(m.at[m.at.length-1]+0.3+m.hold)*1000))}
   else if(m.t==='tally')$('vote').querySelectorAll('button').forEach(b=>{const x=b.querySelector('.bar');if(x)x.style.width=Math.round((m.share[b.dataset.k]||0)*100)+'%'});

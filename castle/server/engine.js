@@ -123,9 +123,11 @@ class Engine {
     }]);
   }
   _share(v) { const n = v.ballots.size || 1; return Object.fromEntries(v.opts.map(o => [o.k, [...v.ballots.values()].filter(x => x === o.k).length / n])); }
-  _openVote(kind, title, opts) {
+  _openVote(kind, title, opts, secs) {
     this.vote = { kind, title, opts, ballots: new Map(), open: true };
-    this.bus.phones({ t: 'vote', kind, title, opts, open: true });
+    // secs：這次投票開多久（給手機倒數）。endsAt 是 interactive 的時間，手機重連時由 hub 換算成剩下幾秒
+    const left = secs ? secs / this.speed : null;
+    this.bus.phones({ t: 'vote', kind, title, opts, open: true, left, endsAt: left ? Date.now() + left * 1000 : null });
     this._status();
   }
   _showOpts(title, opts) { this.bus.phones({ t: 'vote', kind: 'preview', title, opts, open: false }); }
@@ -288,7 +290,7 @@ class Engine {
       [34, () => { if (prevRight === true && prev.help) b.play(prev.help); }],
       [37.5, () => optSound(p2[0], { tell: 1, tremble: 1 })],
       [42.5, () => optSound(p2[1], { tell: 1, tremble: 1 })],
-      [50, () => { this._say('d_discuss', { az: R.az }); b.floorSet({ shadow: R.az }); this._openVote('room', R.ask, optList); this._frags(R); }],
+      [50, () => { this._say('d_discuss', { az: R.az }); b.floorSet({ shadow: R.az }); this._openVote('room', R.ask, optList, 20); this._frags(R); }],
       [47.5, () => b.play(R.ev, { az: (R.az + 40 + Math.random() * 280) % 360, gain: 0.5 })],
       [54, () => b.floorSet({ shadow: null })],
       [64, () => optSound(p3[0], { gain: 0.4, tell: 1, tremble: 1, quiet: 1 })],
