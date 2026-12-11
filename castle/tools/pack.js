@@ -5,7 +5,7 @@
 //   floor：art/floor/ 的圖
 // 每個資料夾裡有一份「這台要做什麼」的說明（從 docs/部署清單.md 摘出來）。
 'use strict';
-const fs = require('fs'), path = require('path'), os = require('os'), { execSync } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os'), { zipDir } = require('./zip');
 const QR = require('qrcode');
 const ROOT = path.join(__dirname, '..'), DIST = path.join(ROOT, 'dist');
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
@@ -29,7 +29,7 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
   fs.writeFileSync(path.join(DIST, 'sound', '這台要做什麼.md'), part('sound'));
   // wall
   cp(path.join(ROOT, 'art', 'arena'), path.join(DIST, 'wall', 'clips'));
-  const ip = Object.values(os.networkInterfaces()).flat().find(a => a && a.family === 'IPv4' && !a.internal)?.address || '127.0.0.1';
+  const ip = require('../server/net').bestIP();
   const url = cfg.phoneURL || `http://${ip}:${cfg.http.port}/`;
   await QR.toFile(path.join(DIST, 'wall', 'clips', 'qr.png'), url, { width: 600, margin: 2 });
   fs.copyFileSync(path.join(ROOT, 'docs', 'Arena圖層表.md'), path.join(DIST, 'wall', 'Arena圖層表.md'));
@@ -38,7 +38,7 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
   cp(path.join(ROOT, 'art', 'floor'), path.join(DIST, 'floor', 'clips'));
   fs.copyFileSync(path.join(ROOT, 'docs', 'Arena圖層表.md'), path.join(DIST, 'floor', 'Arena圖層表.md'));
   fs.writeFileSync(path.join(DIST, 'floor', '這台要做什麼.md'), part('floor'));
-  for (const m of ['interactive', 'sound', 'wall', 'floor']) execSync(`cd "${DIST}" && zip -qr ${m}.zip ${m}`);
+  for (const m of ['interactive', 'sound', 'wall', 'floor']) zipDir(path.join(DIST, m), path.join(DIST, m + '.zip'));
   console.log(`打包完成：dist/（QR code 指到 ${url}${cfg.phoneURL ? '' : '；這是自動偵測的，到現場請在 config.json 填 phoneURL 再打包一次'}）`);
   for (const m of ['interactive', 'sound', 'wall', 'floor']) console.log(`  ${m}.zip  ${(fs.statSync(path.join(DIST, m + '.zip')).size / 1e6).toFixed(1)} MB`);
 })();

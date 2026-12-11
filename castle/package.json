@@ -5,11 +5,12 @@
   "main": "server/main.js",
   "scripts": {
     "start": "node server/main.js",
-    "rehearse": "SPEED=4 node server/main.js",
+    "rehearse": "node server/main.js --speed 4",
     "test": "node tools/check.js && node tools/test_run.js right && node tools/test_run.js wrong && node tools/test_run.js none",
-    "sounds": "python3 tools/make_sounds.py",
+    "sounds": "node tools/py.js tools/make_sounds.py",
     "docs": "node tools/make_docs.js",
-    "pd": "python3 tools/make_pd.py",
+    "pd": "node tools/py.js tools/make_pd.py",
+    "art": "node tools/py.js tools/prepare_art.py",
     "check": "node tools/check.js",
     "pack": "node tools/pack.js"
   },

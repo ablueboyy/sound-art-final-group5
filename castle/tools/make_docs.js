@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 const out = (f, s) => fs.writeFileSync(path.join(root, 'docs', f), s);
-const WHO = { devil: '屋主', caller: '電話裡的聲音', woman: '女人', prisoner: '地窖裡的人', voice: '樓梯的聲音', whisper: '耳語' };
+const WHO = { devil: '屋主', caller: '電話裡的聲音', woman: '女人', prisoner: '地窖裡的人', voice: '樓梯的聲音', whisper: '耳語', caption: '字卡（打字聲）' };
 const dir = az => az == null ? '依劇情' : ({ 0: '正前方', 90: '右方', 180: '正後方', 270: '左方' }[az] ?? `${az}°`);
 const stamp = `> 由 \`npm run docs\` 從 show/content.js 產生，不要手改；要改內容請改 content.js。`;
 

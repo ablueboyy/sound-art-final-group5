@@ -5,7 +5,7 @@
 讓排練時的節奏接近真的；正式錄音做好後，用同一個檔名覆蓋就好。
 已經存在、而且不是佔位檔的音檔不會被覆蓋（佔位檔的清單記在 sound/_placeholders.txt）。
 
-用法：python3 tools/make_sounds.py [--force]
+用法：npm run sounds（或 python tools/make_sounds.py） [--force]
 """
 import hashlib
 import json, os, subprocess, sys, wave
@@ -413,12 +413,12 @@ def main():
         if s['type'] == 'line': y = typewriter(s['type_'], s['who'])
         else: y = gen(s['kind'])
         write(p, y); ph[s['id']] = sha(p); made += 1
-        open(marker, 'w', encoding='utf-8').write(''.join(f'{k} {v}\n' for k, v in sorted(ph.items())))   # 每做一個就記一次，中途當掉也不會把佔位檔當成正式錄音
+        open(marker, 'w', encoding='utf-8', newline='\n').write(''.join(f'{k} {v}\n' for k, v in sorted(ph.items())))   # 每做一個就記一次，中途當掉也不會把佔位檔當成正式錄音
     ids = {x['id'] for x in lst}
     for old in sorted(set(ph) - ids):                  # 內容裡拿掉的佔位檔一起刪掉（正式錄音不刪）
         if is_placeholder(old): os.remove(os.path.join(OUT, old + '.wav')); print('刪除不再使用的佔位檔', old)
         ph.pop(old, None)
-    open(marker, 'w', encoding='utf-8').write(''.join(f'{k} {v}\n' for k, v in sorted(ph.items())))
+    open(marker, 'w', encoding='utf-8', newline='\n').write(''.join(f'{k} {v}\n' for k, v in sorted(ph.items())))
     print(f'產生 {made} 個佔位音檔；正式錄音 {len(real)} 個；共 {len(lst)} 個聲音。')
 
 if __name__ == '__main__':

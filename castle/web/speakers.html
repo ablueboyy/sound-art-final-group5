@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>喇叭對位</title>
+<style>
+/* 喇叭對位：站在觀眾區正中間、面向牆面，用手機一顆一顆聽、點方向。存檔後直接送到 sound 電腦的 Pd。 */
+:root{color-scheme:dark;--bg:#0b0c12;--p:#14151e;--line:#2a2b38;--ink:#ebe3cb;--mute:#a7a08c;--gold:#f0c35a;--red:#d23a48;--ok:#5ab07a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;max-width:520px;margin:auto;padding:12px 14px 40px}
+h1{font-size:19px;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#pd{font-size:13px;color:var(--mute)}#pd.ok{color:var(--ok)}#pd.bad{color:var(--red)}
+.help{color:var(--mute);font-size:14px;margin:6px 0 10px}
+button{font:inherit;color:var(--ink);background:#1c1d28;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.on{background:var(--gold);color:#14120c;border-color:var(--gold);font-weight:700}
+button.save{background:var(--ok);border-color:var(--ok);color:#08140c;font-weight:700;width:100%;padding:14px;font-size:17px}
+.ch{display:grid;grid-template-columns:64px 1fr 64px;gap:8px;align-items:center;margin:8px 0}
+.ch button{font-size:22px;padding:10px 0}
+#chn{text-align:center;font-size:30px;font-weight:700}
+#chn small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+svg{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1}
+label.cb{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:14px}
+#msg{min-height:1.5em;color:var(--gold);margin:8px 0}
+#list{font-size:13px;color:var(--mute);columns:3;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="top"><h1>喇叭對位</h1><span id="pd">Pd：檢查中…</span></div>
+<p class="help">站在觀眾區<b>正中間、面向牆面投影</b>。按「響」，聽聲音從哪一顆來，在圓上點那個方向（上面＝牆面）。點完會自動換下一顆。全部做完按「存檔並送到 Pd」。</p>
+
+<div class="ch"><button id="prev" aria-label="上一顆">◀</button><div id="chn">聲道 1<small>還沒標</small></div><button id="next" aria-label="下一顆">▶</button></div>
+<div class="row"><button id="play">▶ 響</button><button id="top">頭頂</button><button id="none">沒聲音／不用</button></div>
+
+<svg id="dial" viewBox="-170 -170 340 340" aria-label="方向圓盤：點一下設定目前這顆喇叭的方向"></svg>
+
+<div class="row"><label class="cb"><input type="checkbox" id="auto" checked> 點完自動換下一顆</label><label class="cb">最多到聲道 <input id="max" type="number" min="1" max="256" value="64" style="width:4.5em;font:inherit;background:#1c1d28;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 6px"></label></div>
+<div id="msg"></div>
+<button class="save" id="save">存檔並送到 Pd</button>
+<div class="row"><button id="hear">試聽：從目前這顆的方向播一個聲音</button></div>
+<div id="list"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const key=new URLSearchParams(location.search).get('key')||'';
+let ws,ch=1,playing=false;const map=new Map();   // ch → {az, el}
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+const say=t=>{$('msg').textContent=t};
+const maxCh=()=>Math.max(1,Math.min(256,+$('max').value||64));
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||$('dial')).appendChild(e);return e};
+const pos=(az,r)=>[Math.sin(az*Math.PI/180)*r,-Math.cos(az*Math.PI/180)*r];
+const dirName=az=>['前','右前','右','右後','後','左後','左','左前'][Math.round(az/45)%8];
+
+function draw(){
+  const d=$('dial');d.innerHTML='';
+  el('circle',{r:150,fill:'#14151e',stroke:'#2a2b38','stroke-width':2});
+  for(let a=0;a<360;a+=45){const[x,y]=pos(a,150),[x2,y2]=pos(a,140);el('line',{x1:x,y1:y,x2,y2,stroke:'#3a3b48','stroke-width':2})}
+  el('rect',{x:-60,y:-168,width:120,height:12,rx:3,fill:'#f0c35a',opacity:.8});
+  [['牆面',0,-150+26],['右',128,5],['後',0,140],['左',-128,5]].forEach(([t,x,y])=>{const e=el('text',{x,y,'text-anchor':'middle',fill:'#a7a08c','font-size':14});e.textContent=t});
+  el('circle',{r:26,fill:'#1c1d28',stroke:'#2a2b38'});
+  const c=el('text',{x:0,y:5,'text-anchor':'middle',fill:'#a7a08c','font-size':12});c.textContent='你站這裡';
+  for(const[k,v]of map){
+    const cur=k===ch,[x,y]=v.el?[0,0]:pos(v.az,100);
+    if(v.el&&!cur)continue;
+    el('circle',{cx:x,cy:y,r:cur?15:11,fill:cur?'#f0c35a':'#5ab07a',opacity:cur?1:.85});
+    const t=el('text',{x,y:y+4,'text-anchor':'middle',fill:'#08090d','font-size':cur?13:10,'font-weight':700});t.textContent=k;
+  }
+  const v=map.get(ch);
+  $('chn').innerHTML=`聲道 ${ch}<small>${v?(v.el?'頭頂':`${v.az}°（${dirName(v.az)}）`):'還沒標'}</small>`;
+  const ring=[...map].filter(([,v])=>!v.el).length,top=[...map].filter(([,v])=>v.el).length;
+  $('list').innerHTML=`<div style="column-span:all;margin-bottom:4px">已標 ${map.size} 顆（耳朵高度 ${ring}、頭頂 ${top}）</div>`+[...map].sort((a,b)=>a[0]-b[0]).map(([k,v])=>`<div>${k}：${v.el?'頭頂':v.az+'°'}</div>`).join('');
+}
+function go(n){ch=((n-1+maxCh())%maxCh())+1;if(playing)send({cmd:'spktest',ch});draw()}
+function next(){if($('auto').checked)go(ch+1);else draw()}
+$('prev').onclick=()=>go(ch-1);$('next').onclick=()=>go(ch+1);
+$('play').onclick=()=>{playing=!playing;$('play').classList.toggle('on',playing);$('play').textContent=playing?'■ 停':'▶ 響';send({cmd:'spktest',ch:playing?ch:0})};
+$('top').onclick=()=>{map.set(ch,{az:0,el:90});say(`聲道 ${ch}：頭頂`);next()};
+$('none').onclick=()=>{map.delete(ch);say(`聲道 ${ch}：不用`);next()};
+$('dial').addEventListener('click',e=>{
+  const r=$('dial').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*340-170,y=(e.clientY-r.top)/r.height*340-170;
+  if(Math.hypot(x,y)<30)return;
+  const az=(Math.round(Math.atan2(x,-y)*180/Math.PI/5)*5+360)%360;
+  map.set(ch,{az,el:0});say(`聲道 ${ch}：${az}°（${dirName(az)}）`);next();
+});
+$('hear').onclick=()=>{const v=map.get(ch);if(!v)return say('這顆還沒標方向');send({cmd:'test',id:'pendulum',az:v.az,el:v.el?1:0});say(`從 ${v.el?'頭頂':v.az+'°'} 播一個聲音（要先存檔，Pd 才會用新的設定）`)};
+$('save').onclick=()=>{if(!map.size)return say('還沒有標任何一顆');send({cmd:'spksave',list:[...map].map(([ch,v])=>({ch,az:v.az,el:v.el}))});say('存檔中…')};
+$('max').onchange=()=>{if(ch>maxCh())go(1);draw()};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(ch+1);if(e.key==='ArrowLeft')go(ch-1);if(e.key===' '){e.preventDefault();$('play').click()}});
+window.addEventListener('pagehide',()=>send({cmd:'spktest',ch:0}));
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onopen=()=>{ws.send(JSON.stringify({hello:'control',key}));if(playing)send({cmd:'spktest',ch})};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.k==='health'){const p=m.pd;$('pd').className=!p.enabled?'':p.ok?'ok':'bad';$('pd').textContent=!p.enabled?'Pd：操作台沒開 pd 輸出':p.ok?'Pd：● 有連上':'Pd：✕ 沒回應'}
+    if(m.k==='spksaved')say(`存好了：${m.list.length} 顆。Pd 已重新讀取（也存在 interactive 的 pd/speakers.txt）`);
+    if(m.k==='log'&&m.line.startsWith('!! 密碼'))say('密碼不對：網址要加 ?key=密碼');};
+  ws.onclose=()=>{$('pd').className='bad';$('pd').textContent='和 interactive 斷線，重新連線中…';setTimeout(connect,1500)};
+}
+fetch('/api/content').then(r=>r.json()).then(c=>{
+  for(const s of c.speakers||[])map.set(s.ch,{az:s.az,el:s.el>=30?90:0});
+  if(map.size>2)$('max').value=Math.max(...map.keys());
+  draw();connect();
+});
+}
+</script>
+</body>
+</html>

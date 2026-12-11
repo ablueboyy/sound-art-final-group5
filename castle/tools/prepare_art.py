@@ -8,7 +8,7 @@
 
 處理：地窖右牆＝左牆左右翻轉；鐘塔背景的洋紅窗戶去背（窗外景墊在下面）；
       鐘塔三個符號各做三種狀態（對＝金、錯＝紅、未揭曉＝暗）；禮拜堂的祭壇暖光＋地面反光合成一層。
-美術更新後重新跑一次：python3 tools/prepare_art.py
+美術更新後重新跑一次：npm run art（或 python tools/prepare_art.py）
 """
 import os, sys
 from PIL import Image, ImageEnhance, ImageFilter

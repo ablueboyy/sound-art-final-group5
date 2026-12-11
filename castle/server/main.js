@@ -12,12 +12,18 @@ const QR = require('qrcode');
 const Hub = require('./hub');
 const Bus = require('./bus');
 const Engine = require('./engine');
+const net = require('./net');
 const C = require('../show/content');
 
 const ROOT = path.join(__dirname, '..');
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
 if (process.env.PORT) cfg.http.port = +process.env.PORT;
 if (process.env.SPEED) cfg.show.speed = +process.env.SPEED;
+// 也可以用參數（Windows 的 cmd 不支援 SPEED=4 這種寫法）：node server/main.js --speed 4 --port 8081
+for (const [flag, key] of [['--speed', 'speed'], ['--port', 'port']]) {
+  const i = process.argv.indexOf(flag);
+  if (i > 0 && process.argv[i + 1]) { if (key === 'port') cfg.http.port = +process.argv[i + 1]; else cfg.show.speed = +process.argv[i + 1]; }
+}
 
 fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
 const hub = new Hub(path.join(ROOT, 'logs', `show-${new Date().toISOString().slice(0, 10)}.log`));
@@ -28,18 +34,39 @@ hub.engine = engine;
 // 開機顯示待機畫面（大門＋QR code）；如果有當掉前的進度，就先不動，等操作台按「接續」或「回到待機」
 if (!engine.saved) engine.reset();
 
-const ip = Object.values(os.networkInterfaces()).flat().find(a => a && a.family === 'IPv4' && !a.internal)?.address || '127.0.0.1';
-// 有好幾張網卡（例如自備路由器）時，自動偵測可能選錯：在 config.json 填 phoneURL
+const ip = net.bestIP();
+// 自動偵測會優先選區域網路（192.168.x、10.x）；還是選錯時在 config.json 填 phoneURL
 const phoneURL = process.env.PHONE_URL || cfg.phoneURL || `http://${ip}:${cfg.http.port}/`;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.wav': 'audio/wav', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
-const ROUTES = { '/': 'web/phone.html', '/control': 'web/control.html', '/sim': 'web/sim.html' };
+const ROUTES = { '/': 'web/phone.html', '/control': 'web/control.html', '/sim': 'web/sim.html', '/speakers': 'web/speakers.html' };
+
+// ---- 喇叭對位（/speakers 頁）：讀寫 pd/speakers.txt，並把結果直接送給 sound 電腦的 Pd ----
+const SPK_FILE = path.join(ROOT, 'pd', 'speakers.txt');
+function readSpeakers() {
+  try {
+    return fs.readFileSync(SPK_FILE, 'utf8').split(/\r?\n/).map(l => l.split('#')[0].trim().split(/\s+/).map(Number))
+      .filter(a => a.length >= 2 && a.slice(0, 2).every(Number.isFinite) && a[0] >= 1).map(([ch, az, el]) => ({ ch, az, el: Number.isFinite(el) ? el : 0 }));
+  } catch { return []; }
+}
+function saveSpeakers(list) {
+  list = list.filter(s => Number.isInteger(s.ch) && s.ch >= 1 && s.ch <= 256 && Number.isFinite(s.az)).map(s => ({ ch: s.ch, az: ((Math.round(s.az) % 360) + 360) % 360, el: s.el ? 90 : 0 })).sort((a, b) => a.ch - b.ch);
+  let head = '';
+  try { head = fs.readFileSync(SPK_FILE, 'utf8').split(/\r?\n/).filter(l => l.startsWith('#') && !/^# (預設|平均一圈|現場對位)/.test(l)).join('\n') + '\n'; } catch {}
+  fs.writeFileSync(SPK_FILE, head + `# 現場對位：${new Date().toLocaleString('zh-TW', { hour12: false })} 用 /speakers 頁存的\n` + list.map(s => `${s.ch} ${s.az} ${s.el}`).join('\n') + '\n');
+  bus._osc('pd', '/sound/spkclear', []);
+  for (const s of list) bus._osc('pd', '/sound/spkadd', [['f', s.ch], ['f', s.az], ['f', s.el]], true);
+  bus._osc('pd', '/sound/spksave', []);
+  hub.log(`喇叭設定存好了：${list.length} 顆（interactive 的 pd/speakers.txt 也更新了）`, true);
+  return list;
+}
+const health = new net.PdHealth(cfg, bus, () => hub.toControls({ k: 'health', pd: health.status() }));
 
 const server = http.createServer(async (req, res) => {
   let url; try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end('bad url'); }
   if (url === '/api/content') {
     res.writeHead(200, { 'content-type': TYPES['.json'] });
-    return res.end(JSON.stringify({ LINES: C.LINES, SFX: C.SFX, ROOMS: C.ROOMS, ROOM_KEYS: C.ROOM_KEYS, WALL_LAYERS: C.WALL_LAYERS, phoneURL, cfg: { targets: cfg.targets, soundVia: cfg.soundVia } }));
+    return res.end(JSON.stringify({ LINES: C.LINES, SFX: C.SFX, ROOMS: C.ROOMS, ROOM_KEYS: C.ROOM_KEYS, WALL_LAYERS: C.WALL_LAYERS, phoneURL, addresses: net.addresses().map(a => `${a.address}（${a.name}）`), speakers: readSpeakers(), cfg: { targets: cfg.targets, soundVia: cfg.soundVia } }));
   }
   if (url === '/api/qr.svg') {
     res.writeHead(200, { 'content-type': TYPES['.svg'] });
@@ -65,7 +92,7 @@ wss.on('connection', ws => {
       if (!['phone', 'control', 'sim'].includes(m.hello)) return;
       if (m.hello === 'phone' && (typeof m.id !== 'string' || m.id.length > 40)) m.id = undefined;
       me = hub.add(ws, m.hello, m.id || 'c' + nextId++);
-      if (m.hello === 'control') { hub._send(me, { k: 'status', s: engine.status() }); hub.logBuf.forEach(e => hub._send(me, e)); hub._count(); }
+      if (m.hello === 'control') { hub._send(me, { k: 'status', s: engine.status() }); hub._send(me, { k: 'health', pd: health.status() }); hub.logBuf.forEach(e => hub._send(me, e)); hub._count(); }
       if (m.hello === 'phone') hub.resendPhone(me, engine.myBallot(me.id));
       if (m.hello === 'sim') { hub._send(me, { k: 'wall', state: bus.wall }); hub._send(me, { k: 'floor', state: bus.floor }); }
       return;
@@ -82,6 +109,9 @@ wss.on('connection', ws => {
       else if (m.cmd === 'speed') engine.setSpeed(+m.x || 1);
       else if (m.cmd === 'target') { if (cfg.targets[m.name]) { cfg.targets[m.name].enabled = !!m.on; hub.log(`${m.name} ${m.on ? '開始' : '停止'}送出 OSC`, true); if (m.on) bus.resync(m.name); } }
       else if (m.cmd === 'resync') bus.resync();
+      else if (m.cmd === 'spktest') bus._osc('pd', '/sound/spktest', [['i', +m.ch || 0]]);
+      else if (m.cmd === 'spkwalk') bus._osc('pd', '/sound/spkwalk', [['i', m.on ? 1 : 0]]);
+      else if (m.cmd === 'spksave' && Array.isArray(m.list)) hub._send(me, { k: 'spksaved', list: saveSpeakers(m.list) });
       else if (m.cmd === 'test') {                       // 測試面板：單獨播一個聲音
         if (m.bell) bus.bell(m.bell); else bus.play(m.id, { az: +m.az || 0, el: +m.el || 0, tell: m.tell ? 1 : 0 });
       }
@@ -89,11 +119,14 @@ wss.on('connection', ws => {
   });
 });
 setInterval(() => { if (engine.seg) hub.toControls({ k: 'status', s: engine.status() }); }, 500);
+setInterval(() => hub.toControls({ k: 'health', pd: health.status() }), 2000);
 
 server.listen(cfg.http.port, () => {
   console.log(`午夜鬼堡 interactive 已啟動
   操作台  http://localhost:${cfg.http.port}/control
   模擬器  http://localhost:${cfg.http.port}/sim
   手機    ${phoneURL}
-  OSC：${Object.entries(cfg.targets).map(([k, t]) => `${k}=${t.enabled ? t.host + ':' + t.port : '關'}`).join('  ')}`);
+  喇叭對位 http://localhost:${cfg.http.port}/speakers（手機也可以開：${phoneURL}speakers）
+  OSC：${Object.entries(cfg.targets).map(([k, t]) => `${k}=${t.enabled ? t.host + ':' + t.port : '關'}`).join('  ')}　Pd 回應收在 UDP ${health.port}
+  這台的位址：${net.addresses().map(a => a.address + '（' + a.name + '）').join('、') || '沒有網路'}`);
 });

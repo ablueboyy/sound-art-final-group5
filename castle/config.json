@@ -52,6 +52,8 @@
     "devilGain": 0.6,
     "maxSounds": 2
   },
+  "replyPort": 9001,
+  "_note_replyPort": "Pd 回報「我有在聽」用的 UDP port（interactive 這台收）。操作台會顯示 sound 有沒有回應",
   "phoneURL": "",
   "_note_phoneURL": "留空＝自動偵測。有多張網卡時填完整網址，例如 http://192.168.1.10:8080/",
   "controlKey": "",

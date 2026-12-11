@@ -1,0 +1,4 @@
+# 啟動腳本：Windows 的 .bat 要 CRLF，Mac／Linux 的 .sh 要 LF，不然雙擊會出錯
+*.bat text eol=crlf
+*.sh text eol=lf
+*.pd text eol=lf

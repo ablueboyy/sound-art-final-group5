@@ -37,17 +37,17 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
   <div class="btns"><button class="go" data-c="start">▶ 開始演出</button><button data-c="skip">⏭ 跳到下一段</button><button data-c="reset">↺ 回到待機</button><button class="panic" data-c="panic">■ 緊急停止</button><button data-c="resume" id="resume" style="display:none" title="interactive 當掉重開後，從存檔的進度接到下一扇門">↪ 接續上次進度</button><button data-c="resync" title="Arena／PD 重開或晚開時，把目前的畫面和底噪重送一次">⟳ 重送狀態</button></div>
   <div style="margin-top:12px" id="seg">待機中</div>
   <div id="bar"><i></i></div>
-  <div class="kv"><span>段落時間</span><b id="segt">–</b><span>走過的房間</span><b id="order">–</b><span>響對</span><b id="right">–</b><span>這場的把戲／驚嚇</span><b id="plan">–</b><span>手機連線</span><b id="phones">0</b></div>
+  <div class="kv"><span>段落時間</span><b id="segt">–</b><span>走過的房間</span><b id="order">–</b><span>響對</span><b id="right">–</b><span>這場的把戲／驚嚇</span><b id="plan">–</b><span>手機連線</span><b id="phones">0</b><span>sound（Pd）</span><b id="pdh">檢查中…</b></div>
  </div>
  <div class="card" id="vote"><h2>投票</h2><p style="color:var(--mute);margin:0">目前沒有投票</p></div>
  <div class="card">
   <h2>觀眾手機入口</h2>
-  <div class="row"><img id="qr" src="/api/qr.svg" alt="手機入口 QR code"><div><div id="url" style="font-size:18px"></div><p style="color:var(--mute);margin:4px 0 0">把這個 QR code 放進牆面入場畫面（BG 城堡大門的空白處）。</p></div></div>
+  <div class="row"><img id="qr" src="/api/qr.svg" alt="手機入口 QR code"><div><div id="url" style="font-size:18px"></div><p style="color:var(--mute);margin:4px 0 0">把這個 QR code 放進牆面入場畫面（BG 城堡大門的空白處）。</p><p style="color:var(--mute);margin:4px 0 0;font-size:13px">這台電腦的位址：<span id="addrs"></span><br>網址不對（例如選到 VPN）就在 config.json 填 phoneURL。</p></div></div>
  </div>
  <div class="card">
   <h2>OSC 輸出（關掉的只會出現在 log 和模擬器）</h2>
   <div class="tg" id="targets"></div>
-  <div class="row" style="margin-top:8px"><span style="color:var(--mute)">排練速度</span><select id="speed"><option>1</option><option>2</option><option>4</option><option>10</option><option>20</option><option>40</option></select><a href="/sim" target="_blank" style="color:var(--gold)">開模擬器 ↗</a></div>
+  <div class="row" style="margin-top:8px"><span style="color:var(--mute)">排練速度</span><select id="speed"><option>1</option><option>2</option><option>4</option><option>10</option><option>20</option><option>40</option></select><a href="/sim" target="_blank" style="color:var(--gold)">開模擬器 ↗</a><a id="spklink" href="/speakers" target="_blank" style="color:var(--gold)">喇叭對位 ↗</a></div>
  </div>
  <div class="card">
   <h2>測試面板：單獨送一個聲音</h2>
@@ -89,10 +89,10 @@ function log(e){
 function connect(){
   ws=new WebSocket('ws://'+location.host+'/ws');
   ws.onopen=()=>{$('log').innerHTML='';ws.send(JSON.stringify({hello:'control',key:new URLSearchParams(location.search).get('key')||''}))};
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='phones')$('phones').textContent=m.n};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)'}};
   ws.onclose=()=>{$('seg').textContent='與 interactive 程式斷線，重新連線中…';setTimeout(connect,1500)};
 }
-fetch('/api/content').then(r=>r.json()).then(c=>{C=c;$('url').textContent=c.phoneURL;
+fetch('/api/content').then(r=>r.json()).then(c=>{C=c;$('url').textContent=c.phoneURL;$('addrs').textContent=(c.addresses||[]).join('、')||'沒有網路';const k=new URLSearchParams(location.search).get('key');if(k)$('spklink').href='/speakers?key='+encodeURIComponent(k);
   $('tid').innerHTML=[...Object.keys(c.LINES).map(k=>`<option value="${k}">${k}　${c.LINES[k].text}</option>`),...Object.keys(c.SFX).map(k=>`<option value="${k}">${k}　${c.SFX[k].desc}</option>`)].join('');
   $('targets').innerHTML=Object.entries(c.cfg.targets).map(([k,t])=>`<label><input type="checkbox" data-t="${k}" ${t.enabled?'checked':''}> ${k}（${t.host}:${t.port}）</label>`).join('');
   $('targets').querySelectorAll('[data-t]').forEach(x=>x.onchange=()=>send({cmd:'target',name:x.dataset.t,on:x.checked}));
