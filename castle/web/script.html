@@ -13,7 +13,7 @@ header h1{font-size:18px;margin:0}
 header .sp{flex:1}
 header label{color:var(--mute);font-size:13px}
 nav a{color:var(--mute);margin-right:12px;text-decoration:none;font-size:14px}nav a:hover{color:var(--gold)}
-main{max-width:980px;margin:0 auto;padding:10px 20px 80px}
+main{max-width:980px;margin:0 auto;padding:10px 20px 120px}
 h2{font-size:17px;color:var(--gold);margin:34px 0 4px;border-bottom:1px solid var(--line);padding-bottom:4px}
 h3{font-size:15px;color:var(--mute);margin:18px 0 4px;font-weight:500}
 .hint{color:var(--mute);font-size:13px;margin:0 0 8px}
@@ -35,25 +35,46 @@ h3{font-size:15px;color:var(--mute);margin:18px 0 4px;font-weight:500}
 .opt .box h4{margin:0 0 4px;font-size:14px}
 .tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
 .tag.light{background:#2c4a33;color:#9fe0b0}.tag.shadow{background:#4a2c2c;color:#f0a0a0}
+.ed{border-radius:3px;outline:none;cursor:text;padding:0 2px;margin:0 -2px}
+.ed:hover{background:#ffffff0d}.ed:focus{background:#ffffff14;box-shadow:0 0 0 1px var(--gold)}
+.ed:empty:before{content:attr(data-ph);color:#555}
+.ed.changed{background:#3a2f10;box-shadow:inset 0 -2px 0 var(--gold)}
+.ed.saving{opacity:.6}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#14151ef2;border-top:1px solid var(--line);padding:8px 20px;display:flex;gap:14px;align-items:center;z-index:3;font-size:14px}
+#bar b{color:var(--gold)}#bar button{background:var(--p);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+#list{position:fixed;right:20px;bottom:52px;width:min(560px,92vw);max-height:60vh;overflow:auto;background:#14151e;border:1px solid var(--line);border-radius:8px;padding:12px 14px;z-index:3;display:none;font-size:14px}
+#list.on{display:block}#list .it{border-bottom:1px solid var(--line);padding:6px 0}#list del{color:#a77}#list ins{color:#cfe8a0;text-decoration:none}
+#list .p{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#777}#list button{float:right;font-size:12px}
+textarea{width:100%;min-height:90px;background:var(--p);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}
 @media (max-width:700px){.row{grid-template-columns:34px 1fr}.who,.meta{grid-column:2}.opt{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header>
   <h1>劇本聽讀</h1>
-  <nav><a href="#film">開場短片</a><a href="#open">屋主登場</a><a href="#hall">大廳</a><a href="#cellar">地窖</a><a href="#chapel">禮拜堂</a><a href="#tower">鐘樓／結局</a><a href="#common">共用台詞</a><a href="#sfx">其他音效</a></nav>
+  <nav><a href="#film">開場短片</a><a href="#open">屋主登場</a><a href="#hall">大廳</a><a href="#cellar">地窖</a><a href="#chapel">禮拜堂</a><a href="#tower">鐘樓／結局</a><a href="#common">共用台詞</a><a href="#sfx">其他音效</a><a href="#more">其他想法</a></nav>
   <span class="sp"></span>
   <label><input type="checkbox" id="auto"> 播完自動接下一句</label>
   <label><a href="/sim" target="_blank" style="color:var(--gold)">整場跑一次（模擬器）↗</a></label>
 </header>
 <main id="m"><p class="hint">載入中…</p></main>
+<div id="list"></div><div id="bar"></div>
 <script>
-// 這頁只讀 show/content.js（透過 /api/content）。要改台詞就改 content.js，存檔後重開伺服器、重新整理這頁。
+// 這頁讀 show/content.js（透過 /api/content）。在頁面上改的字不會直接改 content.js，而是存到 show/劇本修改.json，之後再套用進 content.js。
 // 注意：這裡播的是 sound/ 裡的音檔。台詞現在還是佔位的「打字聲」，錄好真的聲音放進 sound/<id>.wav 就會換成真的。
 const $=id=>document.getElementById(id);
 const DIR=a=>a==null?'':(a=((a%360)+360)%360, a<=20||a>=340?'前':a<70?'右前':a<=110?'右':a<160?'右後':a<=200?'後':a<250?'左後':a<=290?'左':'左前');
 const WHO={devil:'屋主',woman:'女人',prisoner:'地窖的人',caller:'電話',caption:'字幕',whisper:'耳語',voice:'聲音'};
-let C, audio=new Audio(), cur=null;
+let C, E={}, audio=new Audio(), cur=null;
+const KEY=new URLSearchParams(location.search).get('key');
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const orig=p=>p==='_comment'?'':p.split('.').reduce((o,k)=>o==null?o:o[k],C)??'';
+const val=p=>E[p]?E[p].value:orig(p);
+// 可以直接點文字修改：離開欄位（或按 Enter）就送回伺服器，存在 castle/show/劇本修改.json
+const ed=(p,cls='',ph='')=>`<span class="ed ${cls}${E[p]?' changed':''}" contenteditable="plaintext-only" spellcheck="false" data-p="${p}" data-ph="${esc(ph)}">${esc(val(p))}</span>`;
+// 和 content.js 的 typeTimes 一樣的估算（改字時即時更新秒數）
+const TS={devil:.13,woman:.17,prisoner:.15,whisper:.19,voice:.16,caller:.17,caption:.09};
+function estDur(text,who){let t=.12,last=.12;for(const c of text){last=t;t+=c==='…'?.28:'，、'.includes(c)?.32:'。？！'.includes(c)?.5:(TS[who]||.15)}return last+.3}
 const used=new Set();
 
 function where(l){if(!l)return'';if(l.el)return'頭頂';const d=DIR(l.az??0);return (l.near?'貼耳・':'')+d}
@@ -63,33 +84,34 @@ function lineRow(id,extra){
   const dur=C.DUR[id], cap=l.who==='caption';
   return `<div class="row" data-id="${id}"><button ${cap?'disabled title="只有字幕，沒有聲音"':''}>▶</button>
     <div class="who ${l.who}">${WHO[l.who]||l.who}</div>
-    <div><span class="text">${l.text}</span>${l.note?`<span class="note">${l.note}</span>`:''}${extra?`<span class="note">${extra}</span>`:''}</div>
-    <div class="meta">${cap?'':where(l)+'・'}${[...l.text].length} 字・約 ${dur.toFixed(1)} 秒<br><span class="id" title="點一下複製">${id}</span></div></div>`;
+    <div>${ed(`LINES.${id}.text`,'text')}<span class="note">${ed(`LINES.${id}.note`,'','（點這裡寫語氣、表演備註）')}</span>${extra?`<span class="note">${extra}</span>`:''}</div>
+    <div class="meta">${cap?'':where(l)+'・'}<span class="cnt">${cntTxt(val(`LINES.${id}.text`),l.who)}</span><br><span class="id" title="點一下複製">${id}</span></div></div>`;
 }
 function sfxRow(id,extra){
   const s=C.SFX[id]; if(!s) return `<div class="row"><button disabled>▶</button><div class="who sfx">音效</div><div class="text sfx">（content.js 裡沒有 ${id}）</div><div></div></div>`;
   used.add(id);
   return `<div class="row" data-id="${id}"><button>▶</button><div class="who sfx">${s.loop?'背景':'音效'}</div>
-    <div><span class="text sfx">${s.desc}</span>${extra?`<span class="note">${extra}</span>`:''}</div>
+    <div>${ed(`SFX.${id}.desc`,'text sfx')}${extra?`<span class="note">${extra}</span>`:''}</div>
     <div class="meta"><span class="id" title="點一下複製">${id}</span></div></div>`;
 }
+const cntTxt=(t,who)=>`${[...t].length} 字・約 ${estDur([...t],who).toFixed(1)} 秒`;
 const pick=re=>Object.keys(C.LINES).filter(k=>re.test(k));
 
 function room(key,i){
   const R=C.ROOMS[key], L=R.light, S=L==='A'?'B':'A', last=i===C.ROOM_KEYS.length-1;
   let h=`<h2 id="${key}">${i+1}. ${R.name}（聲音從${DIR(R.az)}方）</h2>
-  <p class="hint">正確答案：<b>${R.opts[L].label}</b>（光）。${R.why}</p>`;
+  <p class="hint">正確答案：<b>${R.opts[L].label}</b>（光）。為什麼：${ed(`ROOMS.${key}.why`)}</p>`;
   h+=`<h3>走過去（7 秒）＋進房間</h3>`+sfxRow('walk','轉場')+sfxRow(R.amb,'這間的背景音樂')+sfxRow('door_creak')+sfxRow(R.rep,'代表這間的聲音');
   const prev=i>0?C.ROOMS[C.ROOM_KEYS[i-1]]:null;
   if(last) h+=lineRow('d_last_room','進門時講；這句之後屋主的聲音就沒有破綻了');
   else if(prev&&prev.from) h+=lineRow(prev.from,'進門時講');
-  h+=lineRow(R.intro)+lineRow(R.q,'手機同時出現題目：「'+R.ask+'」');
+  h+=lineRow(R.intro)+lineRow(R.q)+`<p class="hint">手機上的題目：${ed(`ROOMS.${key}.ask`)}</p>`;
   h+=`<h3>聆聽</h3>`+lineRow('d_hush');
-  h+=`<div class="opt">`+['A','B'].map(k=>{const o=R.opts[k];return `<div class="box"><h4>${k}．${o.label}<span class="tag ${k===L?'light':'shadow'}">${k===L?'對（光）':'錯（屋主假扮）'}</span></h4>
+  h+=`<div class="opt">`+['A','B'].map(k=>{const o=R.opts[k];return `<div class="box"><h4>${k}．${ed(`ROOMS.${key}.opts.${k}.label`)}<span class="tag ${k===L?'light':'shadow'}">${k===L?'對（光）':'錯（屋主假扮）'}</span></h4>
     ${sfxRow(o.snd,`從${DIR(o.az)}方響`+(k===S&&!last?'；屋主的破綻：0.4 秒後從反方向再響一次＋叮':''))}</div>`}).join('')+`</div>`;
   if(prev&&prev.help) h+=lineRow(prev.help,'聆聽中途插進來；上一間選對才有，提示怎麼分辨屋主');
-  h+=`<h3>討論與投票（20 秒）</h3>`+lineRow('d_discuss')+`<p class="hint">手機碎片：「${R.frag}」（另外隨機一句：${C.FRAGS.join('／')}）</p>`;
-  h+=`<h3>結果</h3><div class="opt">`+['A','B'].map(k=>{const o=R.opts[k];return `<div class="box"><h4>選 ${k}．${o.label}<span class="tag ${k===L?'light':'shadow'}">${k===L?'對':'錯'}</span></h4>
+  h+=`<h3>討論與投票（20 秒）</h3>`+lineRow('d_discuss')+`<p class="hint">手機碎片（這間專屬）：${ed(`ROOMS.${key}.frag`)}<br>另外從共用碎片隨機挑：${C.FRAGS.map((f,j)=>ed(`FRAGS.${j}`)).join('　／　')}</p>`;
+  h+=`<h3>結果</h3><div class="opt">`+['A','B'].map(k=>{const o=R.opts[k];return `<div class="box"><h4>選 ${k}．${ed(`ROOMS.${key}.opts.${k}.label`)}<span class="tag ${k===L?'light':'shadow'}">${k===L?'對':'錯'}</span></h4>
     ${sfxRow(o.res)}${key==='cellar'&&k===L?lineRow('p_thanks'):''}${lineRow(o.comment)}</div>`}).join('')+`</div>`;
   if(R.ev) h+=`<h3>隨機事件</h3>`+sfxRow(R.ev);
   return h;
@@ -97,7 +119,8 @@ function room(key,i){
 
 async function init(){
   C=await (await fetch('/api/content')).json();
-  let h=`<p class="hint">照演出順序排。▶ 播放（目前台詞是佔位的打字聲）。點 id 可以複製，到 <code>castle/show/content.js</code> 搜尋它就能改字。改完重開伺服器、重新整理。總長：短片 ${C.TIME.film} 秒＋登場 ${C.TIME.intro} 秒＋每間 ${C.TIME.room} 秒 ×3＋鐘樓 ${C.TIME.tower} 秒＋結局 ${C.TIME.endGood} 秒。</p>`;
+  E=await (await fetch('/api/edits')).json();
+  let h=`<p class="hint">照演出順序排。▶ 播放（目前台詞是佔位的打字聲）。<b>文字都可以直接點下去改</b>（台詞、語氣備註、音效說明、題目、選項、碎片），離開欄位就自動送出，改過的會有金色底線。改完跟 Claude 說「套用劇本修改」。總長：短片 ${C.TIME.film} 秒＋登場 ${C.TIME.intro} 秒＋每間 ${C.TIME.room} 秒 ×3＋鐘樓 ${C.TIME.tower} 秒＋結局 ${C.TIME.endGood} 秒。</p>`;
   h+=`<h2 id="film">0. 開場短片</h2>`+sfxRow('fire_old')+sfxRow('phone_ring')+pick(/^(f_0[1-6]|c_call1)$/).map(k=>lineRow(k)).join('')+sfxRow('phone_static')+pick(/^(f_07|c_call2)$/).map(k=>lineRow(k)).join('');
   h+=`<h2 id="open">屋主登場</h2>`+sfxRow('amb_gate','大門的背景音樂')+sfxRow('door_creak')+pick(/^d_(open|laugh)/).map(k=>lineRow(k)).join('');
   C.ROOM_KEYS.forEach((k,i)=>h+=room(k,i));
@@ -109,7 +132,9 @@ async function init(){
   h+=`<h2 id="common">共用台詞（隨時可能出現）</h2><p class="hint">沒人投票、平手、把戲、驚嚇時用。</p>`+rest.map(k=>lineRow(k)).join('');
   const restS=Object.keys(C.SFX).filter(k=>!used.has(k));
   h+=`<h2 id="sfx">其他音效（驚嚇、把戲、氣氛）</h2>`+restS.map(k=>sfxRow(k)).join('');
+  h+=`<h2 id="more">其他想法</h2><p class="hint">想加一句、刪一句、換順序、改劇情，寫在這裡（一樣會送出）。</p><textarea class="ed-area" data-p="_comment" placeholder="例如：地窖那段太長，p_thanks 想改成⋯⋯">${esc(val('_comment'))}</textarea>`;
   $('m').innerHTML=h;
+  bar();
 }
 function play(row){
   document.querySelectorAll('.row.playing').forEach(r=>r.classList.remove('playing'));
@@ -121,6 +146,38 @@ audio.onended=()=>{if(!cur)return;cur.classList.remove('playing');const all=[...
 document.addEventListener('click',e=>{
   const id=e.target.closest('.id'); if(id){navigator.clipboard?.writeText(id.textContent);id.textContent='已複製';setTimeout(()=>id.textContent=id.closest('.row').dataset.id,800);return}
   const b=e.target.closest('.row button'); if(b&&!b.disabled) play(b.closest('.row'));
+});
+async function save(p,value){
+  const r=await fetch('/api/edits'+(KEY?'?key='+encodeURIComponent(KEY):''),{method:'POST',body:JSON.stringify({path:p,orig:orig(p),value})});
+  if(!r.ok){alert('沒有存到：'+await r.text());return false}
+  E=await r.json();return true;
+}
+async function commit(el){
+  const p=el.dataset.p,v=(el.value??el.innerText).replace(/\s*\n\s*/g,p==='_comment'?'\n':'').trim();
+  if(v===val(p))return;
+  el.classList.add('saving');
+  const ok=await save(p,v);
+  el.classList.remove('saving');
+  if(ok)refresh(p);
+}
+function refresh(p){
+  document.querySelectorAll(`[data-p="${p}"]`).forEach(x=>{if(x!==document.activeElement){if(x.tagName==='TEXTAREA')x.value=val(p);else x.textContent=val(p)}x.classList.toggle('changed',!!E[p])});
+  bar();
+}
+document.addEventListener('focusout',e=>{if(e.target.dataset?.p)commit(e.target)});
+document.addEventListener('keydown',e=>{if(e.target.classList?.contains('ed')&&e.key==='Enter'&&!e.isComposing){e.preventDefault();e.target.blur()}
+  if(e.target.classList?.contains('ed')&&e.key==='Escape'){e.target.textContent=val(e.target.dataset.p);e.target.blur()}});
+document.addEventListener('input',e=>{const p=e.target.dataset?.p;const m=p&&p.match(/^LINES\.(\w+)\.text$/);if(m){const c=e.target.closest('.row').querySelector('.cnt');if(c)c.textContent=cntTxt(e.target.innerText.trim(),C.LINES[m[1]].who)}});
+function bar(){
+  const ks=Object.keys(E);
+  $('bar').innerHTML=ks.length?`已送出 <b>${ks.length}</b> 處修改，存在 <code>castle/show/劇本修改.json</code>。改完跟 Claude 說「套用劇本修改」。<span style="flex:1"></span><button id="tgl">看清單</button>`
+    :`<span style="color:var(--mute)">還沒有修改。點任何文字就能改。</span>`;
+  $('list').innerHTML=ks.map(p=>`<div class="it"><button data-undo="${esc(p)}">復原</button><div class="p">${esc(p)}</div>${E[p].orig?`<del>${esc(E[p].orig)}</del><br>`:''}<ins>${esc(E[p].value)}</ins></div>`).join('')||'沒有修改';
+  if(!ks.length)$('list').classList.remove('on');
+}
+document.addEventListener('click',async e=>{
+  if(e.target.id==='tgl')$('list').classList.toggle('on');
+  const u=e.target.dataset?.undo;if(u&&await save(u,orig(u)))refresh(u);
 });
 init();
 </script>

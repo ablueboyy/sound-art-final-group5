@@ -43,6 +43,7 @@ const ROUTES = { '/': 'web/phone.html', '/control': 'web/control.html', '/sim': 
 
 // ---- 喇叭對位（/speakers 頁）：讀寫 pd/speakers.txt，並把結果直接送給 sound 電腦的 Pd ----
 const SPK_FILE = path.join(ROOT, 'pd', 'speakers.txt');
+const EDITS_FILE = path.join(ROOT, 'show', '劇本修改.json');
 function readSpeakers() {
   try {
     return fs.readFileSync(SPK_FILE, 'utf8').split(/\r?\n/).map(l => l.split('#')[0].trim().split(/\s+/).map(Number))
@@ -77,6 +78,23 @@ const server = http.createServer(async (req, res) => {
   if (url === '/api/content') {
     res.writeHead(200, { 'content-type': TYPES['.json'] });
     return res.end(JSON.stringify({ LINES: C.LINES, SFX: C.SFX, ROOMS: C.ROOMS, ROOM_KEYS: C.ROOM_KEYS, FRAGS: C.FRAGS, TIME: C.TIME, DUR: Object.fromEntries(Object.entries(C.LINES).map(([k, l]) => [k, C.typeTimes(l.text, l.who).dur])), WALL_LAYERS: C.WALL_LAYERS, phoneURL, addresses: net.addresses().map(a => `${a.address}（${a.name}）`), speakers: readSpeakers(), cfg: { targets: cfg.targets, soundVia: cfg.soundVia } }));
+  }
+  // 劇本聽讀頁（/script）的修改：先存在 show/劇本修改.json，之後再由人（或 Claude）改進 content.js
+  if (url === '/api/edits') {
+    const key = new URL(req.url, 'http://x').searchParams.get('key');
+    if (req.method === 'POST' && cfg.controlKey && key !== cfg.controlKey) { res.writeHead(403); return res.end('密碼不對：網址加 ?key=密碼'); }
+    let edits = {}; try { edits = JSON.parse(fs.readFileSync(EDITS_FILE, 'utf8')); } catch {}
+    if (req.method === 'POST') {
+      let body = ''; for await (const c of req) { body += c; if (body.length > 1e5) break; }
+      let e; try { e = JSON.parse(body); } catch { res.writeHead(400); return res.end('bad json'); }
+      if (typeof e.path !== 'string' || typeof e.value !== 'string') { res.writeHead(400); return res.end('bad edit'); }
+      if (e.value === e.orig) delete edits[e.path];
+      else edits[e.path] = { orig: e.orig ?? '', value: e.value, at: new Date().toLocaleString('zh-TW', { hour12: false }) };
+      fs.writeFileSync(EDITS_FILE, JSON.stringify(edits, null, 2) + '\n');
+      hub.log(`劇本修改：${e.path}（目前共 ${Object.keys(edits).length} 處）`, false);
+    }
+    res.writeHead(200, { 'content-type': TYPES['.json'] });
+    return res.end(JSON.stringify(edits));
   }
   if (url === '/api/qr.svg') {
     res.writeHead(200, { 'content-type': TYPES['.svg'] });
