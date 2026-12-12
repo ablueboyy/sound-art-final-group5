@@ -1,33 +1,336 @@
 # 午夜鬼堡 Midnight Castle｜第五組期末專案
 
-數位聲音藝術與創作 115-1。科教館小黑盒的沉浸式聲音導覽：觀眾是接到求救電話的警探，跟著莊園屋主的聲音走過三個房間。每間房有兩個聲音，其中一個是屋主假扮的。用手機投票選擇，最後鐘塔的鐘替他們結算。
+數位聲音藝術與創作 115-1。在科教館「小黑盒」演出的沉浸式聲音劇場，全長約 7 分 30 秒。
+觀眾扮成接到求救電話的警探，跟著莊園屋主的聲音走過三個房間，用手機投票做選擇，最後鐘塔的鐘決定他們能不能離開。
 
-- 場地：小黑盒，約 64 顆環繞喇叭、牆面投影（1.1:1）、地面投影
-- 聲音：Pure Data（老師要求）
-- 四台電腦：sound（Mac，PD）、wall（Arena）、floor（Arena）、interactive（Node＋網頁，取代原配置的 TouchDesigner）
-- 長度：約 7 分 30 秒（見待辦：要跟老師確認）
+> **這份是現場操作手冊。** 就算你沒修這門課、沒碰過這些軟體，照著做也能把整場放出來。
+> 第一次去小黑盒「測試」的人，另外看 [小黑盒測試指南](小黑盒測試指南.md)：那份說明這趟要帶回哪些資料。
+> 每一步都附了「怎麼知道成功了」。沒看到就先別往下做，去最後面的 [出問題時](#出問題時) 查。
 
-**要去小黑盒測試的人先看 → [小黑盒測試指南](小黑盒測試指南.md)**
+## 目錄
 
-## 資料夾
+1. [先懂這幾件事](#1-先懂這幾件事)
+2. [出發前（在家，約 1 小時）](#2-出發前在家約-1-小時)
+3. [到現場：接網路](#3-到現場接網路)
+4. [interactive（主控）](#4-interactive主控)
+5. [sound（聲音）](#5-sound聲音)
+6. [喇叭對位](#6-喇叭對位)
+7. [wall、floor（投影）](#7-wallfloor投影)
+8. [觀眾手機](#8-觀眾手機)
+9. [正式演出](#9-正式演出)
+10. [出問題時](#出問題時)
+11. [離開前](#11-離開前)
+
+---
+
+## 1. 先懂這幾件事
+
+### 四台電腦，各做一件事
+
+```
+                觀眾手機（瀏覽器，不用裝任何東西）
+                         │ 用 Wi-Fi 打開 http://<interactive 的 IP>:8080/
+                         ▼
+            interactive（Node.js）── 大腦：決定現在演到哪、播什麼、顯示什麼
+         ┌───────────────┼──────────────────────┐
+         ▼               ▼                       ▼
+  sound（Pure Data）   wall（Resolume Arena）   floor（Resolume Arena）
+  → 64 顆喇叭          → 牆面投影               → 地板投影
+```
+
+- **interactive 是大腦。** 演出流程、投票、字幕都在這台。它會一直告訴另外三台「現在播這個聲音」「現在顯示這張圖」。
+- 另外三台只負責照做，彼此不用互相連線。
+- **四台和觀眾手機都要在同一個網路上**，不然指令送不到。
+
+| 電腦 | 負責 | 要裝的軟體 | 拿哪個檔案 |
+|---|---|---|---|
+| **interactive**（場館的 TD 電腦或我們的筆電） | 主控、手機網頁、操作台 | [Node.js](https://nodejs.org) 18 以上（選 LTS） | `interactive.zip` |
+| **sound** | 播聲音，分到 64 顆喇叭 | [Pure Data](https://puredata.info/downloads/pure-data)（vanilla 版，越新越好） | `sound.zip` |
+| **wall** | 牆面投影 | Resolume Arena（場館已經裝好） | `wall.zip` |
+| **floor** | 地板投影 | Resolume Arena（場館已經裝好） | `floor.zip` |
+
+### 只需要知道的三個詞
+
+- **IP**：電腦在網路上的門牌號碼，長得像 `192.168.2.101`。小黑盒的電腦都是 `192.168.2.` 開頭。
+- **port**：同一台電腦上不同的「收件窗口」。像 `8080`、`9000`，照文件填就好，不用改。
+- **操作台**：interactive 上的一個網頁 `http://localhost:8080/control`。開始演出、緊急停止、檢查連線都在這裡。
+
+### 場館給的資料
+
+場館寫的「TD 電腦操作 Arena：`192.168.2.101:8080`、`192.168.2.102:8080`」意思是：
+
+- 兩台 Arena 電腦（一台投牆面、一台投地板）的 IP 是 `192.168.2.101` 和 `192.168.2.102`。哪台投哪裡，要到現場問。
+- 場館原本用一台跑 TouchDesigner（TD）的電腦控制 Arena。**我們的 interactive 取代那台。**
+
+---
+
+## 2. 出發前（在家，約 1 小時）
+
+### 2-1 先問場館（傳訊息就好）
+
+- [ ] 喇叭怎麼排？有沒有**配置圖**？從電腦看到幾個輸出聲道？
+- [ ] 喇叭接的音訊介面是什麼型號？
+- [ ] 四台電腦分別是 Windows、Mac 還是 Linux？可以裝 Node.js 和 Pure Data 嗎？
+- [ ] **原本的 TD 電腦能不能讓我們裝 Node.js 跑程式？** 不行的話，我們自己的筆電能不能接上場館網路（`192.168.2.x`）？
+- [ ] 可不可以改 Arena 的設定（開 OSC Input）？
+- [ ] 觀眾手機要連哪個 Wi-Fi？那個 Wi-Fi 會不會隔離手機？
+
+### 2-2 在自己的筆電準備檔案
+
+1. 安裝 [Git](https://git-scm.com/downloads) 和 [Node.js](https://nodejs.org)（LTS 版）。裝完重開電腦。
+2. 打開終端機。Windows 開「命令提示字元」或「PowerShell」，Mac 開「終端機」。照順序輸入以下指令，每行打完按 Enter：
+
+   ```
+   git clone https://github.com/ablueboyy/sound-art-final-group5.git
+   cd sound-art-final-group5/castle
+   npm install
+   npm test
+   npm run pack
+   ```
+
+   repo 是私人的話，要先請組長把你的 GitHub 帳號加進去，`git clone` 時會要你登入。
+   以前已經 clone 過的話，改成先進到資料夾，再打 `git pull` 拿最新版，然後從 `npm install` 繼續。
+
+   **怎麼知道成功了**
+   - `npm test` 的最後一行是「沒有發現問題」。前面的「提醒」可以不管。
+   - `npm run pack` 印出「打包完成」，`castle/dist/` 資料夾裡會有四個 zip。
+
+3. 把 `castle/dist/` 裡的四個 zip（`interactive.zip`、`sound.zip`、`wall.zip`、`floor.zip`）複製到**兩支隨身碟**，一支當備用。
+4. **筆電也要帶去。** 到現場要改設定、重新打包，都在筆電上做。
+
+### 2-3 要帶的東西
+
+- [ ] 筆電＋充電器（裝好 Git、Node.js）
+- [ ] 兩支隨身碟（裝著四個 zip）
+- [ ] 網路線 2～3 條、自己的 Wi-Fi 路由器（場館的 Wi-Fi 不能用時的備案）
+- [ ] 延長線、HDMI／USB-C 轉接頭
+- [ ] 耳機
+- [ ] 3～5 支充飽電的手機
+- [ ] 這份手冊印出來＋筆
+
+### 2-4 先在家看過一次整場（建議）
+
+在 `castle` 資料夾打 `npm start`，用瀏覽器打開 `http://localhost:8080/sim`，按「開啟聲音」，戴耳機。
+再打開 `http://localhost:8080/control`，按「▶ 開始演出」。這樣就知道整場長什麼樣子、正常的時候會看到什麼。
+看完回到終端機按 `Ctrl + C` 關掉。
+
+---
+
+## 3. 到現場：接網路
+
+1. **全部接在場館的網路上。** 兩台 Arena 已經在 `192.168.2.x` 了。interactive 和 sound 也用網路線接到同一台交換器或路由器（問場館插哪裡）。
+   **不要**另外開一個自己的網路，否則會連不到 Arena。
+2. 查每台電腦的 IP，填進下面的表：
+   - **Windows**：開「命令提示字元」，打 `ipconfig`，找「IPv4 位址」那一行。
+   - **Mac**：系統設定 → 網路 → 點正在用的連線 → 「IP 位址」。
+   - **Linux**：終端機打 `ip a`，找 `inet 192.168.…`。
+   - interactive 也可以等第 4 步打開操作台，「觀眾手機入口」底下會寫「這台電腦的位址」。
+
+   | 電腦 | IP |
+   |---|---|
+   | interactive | 192.168.2.____ |
+   | sound | 192.168.2.____ |
+   | wall | 192.168.2.____ |
+   | floor | 192.168.2.____ |
+
+**怎麼知道成功了**：在 interactive 上打開瀏覽器，輸入 `http://192.168.2.101:8080/api/docs/example/`，看得到 Arena 的說明頁，就代表連到那台 Arena 了。
+
+---
+
+## 4. interactive（主控）
+
+1. 裝 Node.js（如果還沒裝），把 `interactive.zip` 複製到桌面，解壓縮。
+2. 用記事本（Mac 用「文字編輯」）打開 `castle/config.json`。改下面這幾個地方，其他不要動：
+
+   ```jsonc
+   "targets": {
+     "pd":    { "enabled": true, "host": "192.168.2.___（sound 的 IP）", ... },
+     "wall":  { "enabled": true, "host": "192.168.2.___（wall 的 IP）", ..., "via": "osc" },
+     "floor": { "enabled": true, "host": "192.168.2.___（floor 的 IP）", ..., "via": "osc" }
+   },
+   "phoneURL": "http://192.168.2.___（interactive 的 IP）:8080/",
+   "controlKey": "自己想一個密碼"
+   ```
+
+   - `...` 代表原本的內容，**保持原樣不要動**。只改 `enabled`、`host`、`phoneURL`、`controlKey`。
+   - 引號、逗號都要保留，只改引號裡面的字。`true` 不要加引號。
+   - `"via"` 先用 `"osc"`。如果場館不讓我們改 Arena 的設定，就改成 `"http"`，見第 7 步。
+   - `controlKey` 是操作台的密碼。觀眾手機和操作台在同一個網路上，不設密碼的話，任何人都能按到「開始」「停止」。
+
+3. 雙擊 `castle/啟動-interactive-Windows.bat`。Mac／Linux 用 `castle/啟動-interactive-Mac-Linux.sh`：Mac 先打開終端機，打 `sh `（後面有一個空格），把檔案拖進去，按 Enter。
+   - 第一次啟動，Windows 會跳出防火牆視窗：「私人」「公用」**兩個都勾**，按允許。
+   - 會跳出一個黑色視窗，**演出時不要關掉它**，關掉程式就停了。
+4. 瀏覽器會自動打開操作台。有設密碼的話，網址改成 `http://localhost:8080/control?key=你的密碼`。
+
+**怎麼知道成功了**：操作台的「OSC 輸出」區有 pd、wall、floor 三個勾。sound、wall、floor 還沒設定好之前，旁邊顯示「✕ 沒有回應」是正常的。
+
+---
+
+## 5. sound（聲音）
+
+1. 安裝 Pure Data。Mac 第一次打開如果被擋，在 Pd 圖示上按右鍵 →「打開」。
+2. 把 `sound.zip` 複製到桌面，解壓縮。裡面的 `castle/pd` 和 `castle/sound` **兩個資料夾要放在一起，不要拆開**。
+3. 先手動打開 Pd 一次，選音訊介面：
+   - **Windows**：選單 Media → 勾 **ASIO**，再到 Media → Audio Settings。
+   - **Mac**：選單 Media → Audio Settings。
+   - Output device 選場館的音訊介面，取樣率填 **48000**，按 OK。關掉 Pd。
+4. 雙擊 `castle/pd/啟動Pd-Windows.bat`。Mac／Linux 用 `啟動Pd-Mac-Linux.sh`，方法同第 4 步。它會用 64 聲道打開 `castle.pd`。
+   - Windows 跳防火牆視窗：兩個都勾。Mac 問「允許接收連線嗎」：按允許。
+5. Pd 主視窗勾選 **DSP**（通常會自己打開）。
+
+**怎麼知道成功了**
+- Pd 主視窗印出「喇叭設定：讀到 N 顆」。
+- 回到 interactive 的操作台，「sound（Pd）」顯示 **● 有回應**。
+- 在操作台的「測試面板」選一個聲音按「播放」，喇叭會響。
+
+---
+
+## 6. 喇叭對位
+
+**為什麼要做**：劇情靠聲音的方向，例如「屋主在你背後」「左邊的牆在敲」。程式要知道每顆喇叭在哪個方向，聲音才會從對的地方出來。
+
+1. 拿手機連上場館的 Wi-Fi，打開 `http://<interactive 的 IP>:8080/speakers`。有設密碼的話，網址後面加 `?key=你的密碼`。
+2. 站在**觀眾區正中間、面向牆面（投影的那面）**。
+3. 畫面上會顯示現在是第幾聲道，從 1 開始。按「**▶ 響**」，仔細聽沙沙聲從哪顆喇叭出來，然後**在圓上點那個方向**。圓的上方就是牆面。
+   - 點完會自動跳到下一個聲道，一直重複到全部做完。
+   - 喇叭在頭頂：按「頭頂」。
+   - 聽不到聲音：按「沒聲音／不用」。
+4. 全部做完，按「**存檔並送到 Pd**」。sound 電腦的 Pd 會馬上換成新的設定。
+
+**怎麼知道成功了**：Pd 視窗印出「讀到 N 顆」。在 Pd 的 `castle.pd` 視窗裡，找到右邊寫著「8 秒順時針繞一圈」的那個框，點一下（點不動的話先按 `Ctrl+E`，Mac 是 `Cmd+E`，離開編輯模式）。聲音要**從前面開始，往右繞觀眾一圈**。方向反了，就重新站好、面向牆面再做一次。
+
+---
+
+## 7. wall、floor（投影）
+
+### 7-1 先決定用哪種方式控制 Arena
+
+| 方式 | 要做什麼 | 什麼時候用 |
+|---|---|---|
+| **OSC**（預設） | Arena 選單 Preferences → OSC → 打開 **OSC Input**。wall 的 port 填 **7000**，floor 填 **7001** | 場館讓我們改 Arena 設定 |
+| **HTTP**（備案） | 不用改 Arena。在 interactive 的 `config.json` 把 wall、floor 的 `"via"` 改成 `"http"`，再重開 interactive | 場館不讓改設定。這是場館的 TD 原本的控制方式，Arena 的 Webserver 應該已經開著 |
+
+HTTP 模式還沒在真的 Arena 上試過。**兩種都試一下，記下哪一種會動。**
+
+### 7-2 wall（牆面）
+
+1. 把 `wall.zip` 複製到 wall 電腦，解壓縮，打開裡面的 `Arena圖層表.md`。
+2. Arena：建一個新的 composition，比例是 **1.1:1**。例如投影機寬 1920，就設 1920×1745。
+3. **照圖層表建 27 個圖層**。第 1 層在**最下面**，順序和數量都要跟表一模一樣，程式是用「第幾層第幾格」找圖的。
+   - 每一層照表上的順序，把 `clips/` 裡同名的圖拖進第 1 格、第 2 格……。
+   - 圖是正方形，放在畫面中間：Transform 的 Fit 選 Height。
+   - 所有圖層的混合模式選 **Alpha**，Opacity（不透明度）100%。
+   - 第 24 層 `qr`：放 `clips/qr.png`，縮小放在畫面上方。
+   - 第 26 層 `sub`（字幕）：不放圖。改用 Sources → **Text Block**，白字、置中，放在畫面上方 1/3 的黑色區域，字型要選**有中文**的。
+4. 存檔（Composition → Save）。演出當天直接打開這個檔就好。
+
+### 7-3 floor（地板）
+
+1. 把 `floor.zip` 複製到 floor 電腦，一樣照 `Arena圖層表.md` 的「floor」建 7 個圖層。圖的上方＝觀眾的前方（靠牆面那一側）。
+2. `arrowL` 那層：Transform 的 Rotation 設 **−90°**。`arrowR` 那層設 **+90°**。
+3. `shadow` 那層：旋轉中心要在畫面正中央。程式會轉這一層，讓影子繞著觀眾走。
+4. 存檔。
+
+**怎麼知道成功了**
+- 操作台的 wall／floor 顯示「● 有回應」。走 OSC 時這行不一定會亮，以畫面為準。
+- 在操作台按「**⟳ 重送狀態**」：**牆上出現莊園大門＋QR code，地板亮起來**。
+
+畫面沒反應的話，用 Arena 的 Edit OSC 點一下圖層，看它的位址和 `config.json` 裡 `arena` 那段是不是一樣，不一樣就照 Arena 的改。
+
+---
+
+## 8. 觀眾手機
+
+1. 牆上的 QR code 是打包時產生的圖。**打包時填的 `phoneURL` 要是現場 interactive 的 IP。** 不是的話：
+   1. 在筆電的 `castle/config.json` 填好 `phoneURL`。
+   2. 重新打 `npm run pack`。
+   3. 把新的 `dist/wall/clips/qr.png` 換進 wall 的 Arena 第 24 層。
+2. 拿 3～5 支手機連場館 Wi-Fi，掃牆上的 QR code。
+
+**怎麼知道成功了**
+- 手機畫面上出現一根蠟燭。
+- 操作台的「手機連線」數字跟著增加。
+- 把一支手機的 Wi-Fi 關掉再打開，它會自己連回來。
+
+掃了打不開，就是 Wi-Fi 隔離了手機。這時把自己的路由器設成 **AP 模式**（也叫「基地台模式」或「橋接模式」，看路由器說明書），用網路線接到場館網路，再讓手機改連這台路由器。
+
+---
+
+## 9. 正式演出
+
+### 開機順序
+
+1. **sound**：雙擊 `啟動Pd`。
+2. **wall、floor**：打開 Arena 和存好的 composition。
+3. **interactive**：雙擊 `啟動-interactive`，打開操作台。
+4. 操作台按「⟳ 重送狀態」，確認牆上有大門＋QR code、地板是亮的。
+5. 確認三行都是「● 有回應」：sound（Pd）、wall（Arena）、floor（Arena）。
+6. 用自己的手機掃 QR code，看到蠟燭。
+
+### 操作台的按鈕
+
+| 按鈕 | 什麼時候按 |
+|---|---|
+| **▶ 開始演出** | 觀眾都掃好 QR code、站好之後 |
+| ⏭ 跳到下一段 | 排練時想跳過某一段 |
+| ■ 緊急停止 | 出事了：聲音、畫面全部停下來 |
+| ↺ 回到待機 | 演完或停止之後，回到大門＋QR code 的畫面，等下一場 |
+| ⟳ 重送狀態 | Pd 或 Arena 重開之後，讓它們回到目前該有的樣子 |
+| ↪ 接續上次進度 | interactive 當掉重開之後，從斷掉的地方繼續 |
+| 投票區的「指定」 | 投票出問題時，由你直接指定結果 |
+
+演完按「↺ 回到待機」，就可以接下一場。
+
+---
+
+## 出問題時
+
+| 狀況 | 怎麼辦 |
+|---|---|
+| 雙擊 `.bat` 後顯示「找不到 Node.js」或「找不到 Pd」 | 還沒裝，或裝在別的地方。裝好後重開電腦 |
+| 操作台 sound（Pd）顯示 ✕ | `config.json` 裡 pd 的 IP 填錯？Pd 打開的是 `castle.pd` 嗎？防火牆有沒有允許？ |
+| Pd 有回應，但喇叭沒聲音 | Pd 主視窗的 DSP 沒勾、Audio Settings 沒選對介面，或場館的混音台／擴大機沒開 |
+| 只有兩顆喇叭有聲音 | Windows 沒選 ASIO，或是沒有用 `啟動Pd` 開（它才會打開 64 聲道） |
+| 聲音方向左右相反 | 喇叭對位時沒有面向牆面。重做第 6 步 |
+| 某一顆喇叭不響 | 在 `/speakers` 標「沒聲音／不用」，回報場館 |
+| 牆面或地板沒反應 | Arena 的 OSC Input 沒開、port 不對（wall 7000、floor 7001），或 IP 填錯。真的不行就改 `"via": "http"` |
+| 操作台 Arena 顯示 ✕ | 走 HTTP 時：IP 填錯，或 Arena 的 Webserver 沒開。走 OSC 時：只代表 Webserver 沒開，看畫面有沒有動就好 |
+| 手機打不開網頁 | Wi-Fi 隔離手機，見第 8 步的路由器做法 |
+| 牆上的 QR code 掃了打不開，操作台上的卻可以 | 牆上那張是舊圖，見第 8 步 |
+| 操作台的網址不是 192.168 開頭 | 選到其他網卡（例如 VPN）了。在 `config.json` 填 `phoneURL` |
+| 打開操作台顯示「密碼不對」 | 網址後面要加 `?key=你的密碼` |
+| 演到一半 Pd 或 Arena 當掉 | 重新打開它，再按「⟳ 重送狀態」 |
+| 演到一半 interactive 當掉 | 重新雙擊 `啟動-interactive`，按「↪ 接續上次進度」 |
+| 完全不知道怎麼辦 | 按「■ 緊急停止」，再按「↺ 回到待機」，從頭開始 |
+
+---
+
+## 11. 離開前
+
+- [ ] 把 interactive 上的 **`castle/config.json`** 和 **`castle/pd/speakers.txt`** 複製到隨身碟帶回來，交給負責 commit 的人。
+- [ ] 記下來：Arena 是走 OSC 還是 HTTP、哪個 IP 是牆、哪個是地板、IP 是不是每次都一樣。
+- [ ] 拍照：喇叭、投影、電腦的位置和接線。
+- [ ] 寫下來：哪裡太大聲、太小聲、聽不清楚，哪一步卡最久。
+- [ ] Arena 的 composition 檔有沒有存在場館電腦上？下次可以直接用嗎？
+
+---
+
+## 附錄：給組員（開發用）
 
 | 路徑 | 內容 |
 |---|---|
-| [`castle/`](castle/) | **演出程式（現行版）**：主控、操作台、模擬器、觀眾手機頁、PD patch、音檔、Arena 圖層。說明見 [castle/README.md](castle/README.md) |
-| [`castle/show/content.js`](castle/show/content.js) | 整場的台詞、音效、房間、畫面，**劇情以這個檔為準** |
-| [`castle/docs/`](castle/docs/) | **[現場測試清單](castle/docs/現場測試清單.md)**（去小黑盒照著做）、[部署清單](castle/docs/部署清單.md)（哪台電腦放什麼）、[OSC 指令表](castle/docs/OSC指令表.md)（各台之間傳什麼）、[音檔清單](castle/docs/音檔清單.md)（錄音用）、[Arena 圖層表](castle/docs/Arena圖層表.md) |
-| [`美術素材/`](美術素材/) | 美術組的分層原圖（雲端下載）和[美術風格規範](美術素材/art_style.md) |
-| [`計畫與待辦.md`](計畫與待辦.md) | 進度、還沒做的事、要決定的事 |
-| 其他 `.md`、`.html`、`.pptx` | 早期的劇本、提案簡報、試玩版、畫面預覽。**舊版**（四房間、選門、惡魔），只留作紀錄 |
-
-## 怎麼跑
+| [`castle/`](castle/) | 演出程式。技術說明見 [castle/README.md](castle/README.md) |
+| [`castle/show/content.js`](castle/show/content.js) | 整場的台詞、音效、房間、畫面。**劇情以這個檔為準** |
+| [`castle/docs/`](castle/docs/) | [現場測試清單](castle/docs/現場測試清單.md)、[部署清單](castle/docs/部署清單.md)、[OSC 指令表](castle/docs/OSC指令表.md)、[音檔清單](castle/docs/音檔清單.md)、[Arena 圖層表](castle/docs/Arena圖層表.md) |
+| [`美術素材/`](美術素材/) | 美術原圖和[美術風格規範](美術素材/art_style.md) |
+| [`計畫與待辦.md`](計畫與待辦.md) | 進度、待辦、要決定的事 |
+| 其他 `.md`、`.html`、`.pptx` | 早期的劇本和提案。**舊版**，只留作紀錄 |
 
 ```
 cd castle
-npm install
-npm start          # 操作台 http://localhost:8080/control、模擬器 /sim、手機 /、喇叭對位 /speakers
+npm start          # 操作台 /control、模擬器 /sim、手機 /、喇叭對位 /speakers、劇本聽讀 /script
 npm test           # 檢查檔案＋自動跑三場
-npm run pack       # 分好四台電腦各自的檔案（dist/）
+npm run pack       # 產生四台電腦各自的 zip（dist/）
 ```
 
-需要 Node.js 18 以上，Windows、macOS、Linux 都可以（也可以雙擊 `castle/啟動-interactive-*`）。產生佔位音檔、整理美術圖要 Python 3（numpy、Pillow）。
+`npm run sounds`（產生佔位音檔）和 `npm run art`（整理美術圖）需要 Python 3、numpy、Pillow。現場用不到。
