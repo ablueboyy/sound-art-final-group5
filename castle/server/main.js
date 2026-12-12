@@ -39,7 +39,7 @@ const ip = net.bestIP();
 const phoneURL = process.env.PHONE_URL || cfg.phoneURL || `http://${ip}:${cfg.http.port}/`;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.wav': 'audio/wav', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
-const ROUTES = { '/': 'web/phone.html', '/control': 'web/control.html', '/sim': 'web/sim.html', '/speakers': 'web/speakers.html' };
+const ROUTES = { '/': 'web/phone.html', '/control': 'web/control.html', '/sim': 'web/sim.html', '/speakers': 'web/speakers.html', '/script': 'web/script.html' };
 
 // ---- 喇叭對位（/speakers 頁）：讀寫 pd/speakers.txt，並把結果直接送給 sound 電腦的 Pd ----
 const SPK_FILE = path.join(ROOT, 'pd', 'speakers.txt');
@@ -76,7 +76,7 @@ const server = http.createServer(async (req, res) => {
   let url; try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end('bad url'); }
   if (url === '/api/content') {
     res.writeHead(200, { 'content-type': TYPES['.json'] });
-    return res.end(JSON.stringify({ LINES: C.LINES, SFX: C.SFX, ROOMS: C.ROOMS, ROOM_KEYS: C.ROOM_KEYS, WALL_LAYERS: C.WALL_LAYERS, phoneURL, addresses: net.addresses().map(a => `${a.address}（${a.name}）`), speakers: readSpeakers(), cfg: { targets: cfg.targets, soundVia: cfg.soundVia } }));
+    return res.end(JSON.stringify({ LINES: C.LINES, SFX: C.SFX, ROOMS: C.ROOMS, ROOM_KEYS: C.ROOM_KEYS, FRAGS: C.FRAGS, TIME: C.TIME, DUR: Object.fromEntries(Object.entries(C.LINES).map(([k, l]) => [k, C.typeTimes(l.text, l.who).dur])), WALL_LAYERS: C.WALL_LAYERS, phoneURL, addresses: net.addresses().map(a => `${a.address}（${a.name}）`), speakers: readSpeakers(), cfg: { targets: cfg.targets, soundVia: cfg.soundVia } }));
   }
   if (url === '/api/qr.svg') {
     res.writeHead(200, { 'content-type': TYPES['.svg'] });

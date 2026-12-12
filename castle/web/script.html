@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>午夜鬼堡｜劇本聽讀</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0c12;--p:#14151e;--line:#2a2b38;--ink:#ebe3cb;--mute:#a7a08c;--gold:#f0c35a;--red:#d23a48;--ok:#5ab07a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Microsoft JhengHei","PingFang TC",sans-serif}
+header{position:sticky;top:0;z-index:2;background:#0b0c12ee;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}
+header .sp{flex:1}
+header label{color:var(--mute);font-size:13px}
+nav a{color:var(--mute);margin-right:12px;text-decoration:none;font-size:14px}nav a:hover{color:var(--gold)}
+main{max-width:980px;margin:0 auto;padding:10px 20px 80px}
+h2{font-size:17px;color:var(--gold);margin:34px 0 4px;border-bottom:1px solid var(--line);padding-bottom:4px}
+h3{font-size:15px;color:var(--mute);margin:18px 0 4px;font-weight:500}
+.hint{color:var(--mute);font-size:13px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:34px 78px 1fr auto;gap:10px;align-items:start;padding:7px 8px;border-radius:6px}
+.row:hover{background:var(--p)}
+.row.playing{background:#2a2414}
+.row button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--p);color:var(--gold);cursor:pointer;font-size:12px}
+.row button:disabled{opacity:.3;cursor:default}
+.who{font-size:13px;color:var(--mute);padding-top:4px}
+.who.devil{color:#e08a8a}.who.woman{color:#9fc4e8}.who.prisoner{color:#b9d38a}.who.caller{color:#d0a4e0}.who.caption{color:#777}.who.sfx{color:#c8b27a}
+.text{font-size:16px}
+.text.sfx{font-size:14px;color:#d8d0b8}
+.note{display:block;color:var(--mute);font-size:13px}
+.meta{color:var(--mute);font-size:12px;text-align:right;white-space:nowrap;padding-top:4px}
+.id{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#666;cursor:copy}
+.box{background:var(--p);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0}
+.box b{color:var(--gold);font-weight:500}
+.opt{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt .box h4{margin:0 0 4px;font-size:14px}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.tag.light{background:#2c4a33;color:#9fe0b0}.tag.shadow{background:#4a2c2c;color:#f0a0a0}
+@media (max-width:700px){.row{grid-template-columns:34px 1fr}.who,.meta{grid-column:2}.opt{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>劇本聽讀</h1>
+  <nav><a href="#film">開場短片</a><a href="#open">屋主登場</a><a href="#hall">大廳</a><a href="#cellar">地窖</a><a href="#chapel">禮拜堂</a><a href="#tower">鐘樓／結局</a><a href="#common">共用台詞</a><a href="#sfx">其他音效</a></nav>
+  <span class="sp"></span>
+  <label><input type="checkbox" id="auto"> 播完自動接下一句</label>
+  <label><a href="/sim" target="_blank" style="color:var(--gold)">整場跑一次（模擬器）↗</a></label>
+</header>
+<main id="m"><p class="hint">載入中…</p></main>
+<script>
+// 這頁只讀 show/content.js（透過 /api/content）。要改台詞就改 content.js，存檔後重開伺服器、重新整理這頁。
+// 注意：這裡播的是 sound/ 裡的音檔。台詞現在還是佔位的「打字聲」，錄好真的聲音放進 sound/<id>.wav 就會換成真的。
+const $=id=>document.getElementById(id);
+const DIR=a=>a==null?'':(a=((a%360)+360)%360, a<=20||a>=340?'前':a<70?'右前':a<=110?'右':a<160?'右後':a<=200?'後':a<250?'左後':a<=290?'左':'左前');
+const WHO={devil:'屋主',woman:'女人',prisoner:'地窖的人',caller:'電話',caption:'字幕',whisper:'耳語',voice:'聲音'};
+let C, audio=new Audio(), cur=null;
+const used=new Set();
+
+function where(l){if(!l)return'';if(l.el)return'頭頂';const d=DIR(l.az??0);return (l.near?'貼耳・':'')+d}
+function lineRow(id,extra){
+  const l=C.LINES[id]; if(!l) return '';
+  used.add(id);
+  const dur=C.DUR[id], cap=l.who==='caption';
+  return `<div class="row" data-id="${id}"><button ${cap?'disabled title="只有字幕，沒有聲音"':''}>▶</button>
+    <div class="who ${l.who}">${WHO[l.who]||l.who}</div>
+    <div><span class="text">${l.text}</span>${l.note?`<span class="note">${l.note}</span>`:''}${extra?`<span class="note">${extra}</span>`:''}</div>
+    <div class="meta">${cap?'':where(l)+'・'}${[...l.text].length} 字・約 ${dur.toFixed(1)} 秒<br><span class="id" title="點一下複製">${id}</span></div></div>`;
+}
+function sfxRow(id,extra){
+  const s=C.SFX[id]; if(!s) return `<div class="row"><button disabled>▶</button><div class="who sfx">音效</div><div class="text sfx">（content.js 裡沒有 ${id}）</div><div></div></div>`;
+  used.add(id);
+  return `<div class="row" data-id="${id}"><button>▶</button><div class="who sfx">${s.loop?'背景':'音效'}</div>
+    <div><span class="text sfx">${s.desc}</span>${extra?`<span class="note">${extra}</span>`:''}</div>
+    <div class="meta"><span class="id" title="點一下複製">${id}</span></div></div>`;
+}
+const pick=re=>Object.keys(C.LINES).filter(k=>re.test(k));
+
+function room(key,i){
+  const R=C.ROOMS[key], L=R.light, S=L==='A'?'B':'A', last=i===C.ROOM_KEYS.length-1;
+  let h=`<h2 id="${key}">${i+1}. ${R.name}（聲音從${DIR(R.az)}方）</h2>
+  <p class="hint">正確答案：<b>${R.opts[L].label}</b>（光）。${R.why}</p>`;
+  h+=`<h3>走過去（7 秒）＋進房間</h3>`+sfxRow('walk','轉場')+sfxRow(R.amb,'這間的背景音樂')+sfxRow('door_creak')+sfxRow(R.rep,'代表這間的聲音');
+  const prev=i>0?C.ROOMS[C.ROOM_KEYS[i-1]]:null;
+  if(last) h+=lineRow('d_last_room','進門時講；這句之後屋主的聲音就沒有破綻了');
+  else if(prev&&prev.from) h+=lineRow(prev.from,'進門時講');
+  h+=lineRow(R.intro)+lineRow(R.q,'手機同時出現題目：「'+R.ask+'」');
+  h+=`<h3>聆聽</h3>`+lineRow('d_hush');
+  h+=`<div class="opt">`+['A','B'].map(k=>{const o=R.opts[k];return `<div class="box"><h4>${k}．${o.label}<span class="tag ${k===L?'light':'shadow'}">${k===L?'對（光）':'錯（屋主假扮）'}</span></h4>
+    ${sfxRow(o.snd,`從${DIR(o.az)}方響`+(k===S&&!last?'；屋主的破綻：0.4 秒後從反方向再響一次＋叮':''))}</div>`}).join('')+`</div>`;
+  if(prev&&prev.help) h+=lineRow(prev.help,'聆聽中途插進來；上一間選對才有，提示怎麼分辨屋主');
+  h+=`<h3>討論與投票（20 秒）</h3>`+lineRow('d_discuss')+`<p class="hint">手機碎片：「${R.frag}」（另外隨機一句：${C.FRAGS.join('／')}）</p>`;
+  h+=`<h3>結果</h3><div class="opt">`+['A','B'].map(k=>{const o=R.opts[k];return `<div class="box"><h4>選 ${k}．${o.label}<span class="tag ${k===L?'light':'shadow'}">${k===L?'對':'錯'}</span></h4>
+    ${sfxRow(o.res)}${key==='cellar'&&k===L?lineRow('p_thanks'):''}${lineRow(o.comment)}</div>`}).join('')+`</div>`;
+  if(R.ev) h+=`<h3>隨機事件</h3>`+sfxRow(R.ev);
+  return h;
+}
+
+async function init(){
+  C=await (await fetch('/api/content')).json();
+  let h=`<p class="hint">照演出順序排。▶ 播放（目前台詞是佔位的打字聲）。點 id 可以複製，到 <code>castle/show/content.js</code> 搜尋它就能改字。改完重開伺服器、重新整理。總長：短片 ${C.TIME.film} 秒＋登場 ${C.TIME.intro} 秒＋每間 ${C.TIME.room} 秒 ×3＋鐘樓 ${C.TIME.tower} 秒＋結局 ${C.TIME.endGood} 秒。</p>`;
+  h+=`<h2 id="film">0. 開場短片</h2>`+sfxRow('fire_old')+sfxRow('phone_ring')+pick(/^(f_0[1-6]|c_call1)$/).map(k=>lineRow(k)).join('')+sfxRow('phone_static')+pick(/^(f_07|c_call2)$/).map(k=>lineRow(k)).join('');
+  h+=`<h2 id="open">屋主登場</h2>`+sfxRow('amb_gate','大門的背景音樂')+sfxRow('door_creak')+pick(/^d_(open|laugh)/).map(k=>lineRow(k)).join('');
+  C.ROOM_KEYS.forEach((k,i)=>h+=room(k,i));
+  h+=`<h2 id="tower">鐘樓與結局</h2>`+sfxRow('stairs')+sfxRow('amb_tower')+lineRow('d_tower_01')+lineRow('d_tower_02')
+    +`<p class="hint">每間房依序敲一次鐘：選對＝好的鐘，選錯＝破掉的鐘。</p>`+sfxRow('bell_good')+sfxRow('bell_bad')
+    +`<h3>好結局（響對 2 次以上）</h3>`+lineRow('d_end_good')+sfxRow('dawn')
+    +`<h3>壞結局（不到 2 次）</h3>`+lineRow('d_end_count0','一次都沒對')+lineRow('d_end_count1','只對一次')+sfxRow('slam','大門關上，同時窗外又燒起來（fire_old）、破掉的鐘')+lineRow('d_end_bad')+sfxRow('trapped','聲音繞場一圈');
+  const rest=Object.keys(C.LINES).filter(k=>!used.has(k));
+  h+=`<h2 id="common">共用台詞（隨時可能出現）</h2><p class="hint">沒人投票、平手、把戲、驚嚇時用。</p>`+rest.map(k=>lineRow(k)).join('');
+  const restS=Object.keys(C.SFX).filter(k=>!used.has(k));
+  h+=`<h2 id="sfx">其他音效（驚嚇、把戲、氣氛）</h2>`+restS.map(k=>sfxRow(k)).join('');
+  $('m').innerHTML=h;
+}
+function play(row){
+  document.querySelectorAll('.row.playing').forEach(r=>r.classList.remove('playing'));
+  if(cur===row&&!audio.paused){audio.pause();cur=null;return}
+  cur=row;row.classList.add('playing');
+  audio.src='/sound/'+row.dataset.id+'.wav';audio.play().catch(()=>row.classList.remove('playing'));
+}
+audio.onended=()=>{if(!cur)return;cur.classList.remove('playing');const all=[...document.querySelectorAll('.row[data-id]')].filter(r=>!r.querySelector('button').disabled);const n=all[all.indexOf(cur)+1];cur=null;if($('auto').checked&&n){n.scrollIntoView({block:'center',behavior:'smooth'});play(n)}};
+document.addEventListener('click',e=>{
+  const id=e.target.closest('.id'); if(id){navigator.clipboard?.writeText(id.textContent);id.textContent='已複製';setTimeout(()=>id.textContent=id.closest('.row').dataset.id,800);return}
+  const b=e.target.closest('.row button'); if(b&&!b.disabled) play(b.closest('.row'));
+});
+init();
+</script>
+</body>
+</html>
