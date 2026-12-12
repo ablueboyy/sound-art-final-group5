@@ -88,7 +88,6 @@
    npm run pack
    ```
 
-   repo 是私人的話，要先請組長把你的 GitHub 帳號加進去，`git clone` 時會要你登入。
    以前已經 clone 過的話，改成先進到資料夾，再打 `git pull` 拿最新版，然後從 `npm install` 繼續。
 
    **怎麼知道成功了**
