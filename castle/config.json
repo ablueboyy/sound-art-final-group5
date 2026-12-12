@@ -20,15 +20,20 @@
       "enabled": false,
       "host": "127.0.0.1",
       "port": 7000,
+      "via": "osc",
+      "httpPort": 8080,
       "_說明": "wall 電腦的 Resolume Arena（Preferences → OSC → Input port）"
     },
     "floor": {
       "enabled": false,
       "host": "127.0.0.1",
       "port": 7001,
+      "via": "osc",
+      "httpPort": 8080,
       "_說明": "floor 電腦的 Resolume Arena"
     }
   },
+  "_note_arenaVia": "via 填 osc（預設，要在 Arena 開 Preferences → OSC → Input）或 http（走 Arena 的 REST API，要開 Preferences → Webserver，port 填 httpPort）。場館給的 192.168.2.101／.102:8080 就是兩台 Arena 的 Webserver，哪台是牆、哪台是地板到現場確認",
   "soundVia": {
     "default": "pd",
     "_說明": "default 填 pd 或 qlab。個別聲音要改走 QLab，就把音檔 id 加進下面",

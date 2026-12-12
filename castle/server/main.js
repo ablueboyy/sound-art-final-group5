@@ -60,7 +60,17 @@ function saveSpeakers(list) {
   hub.log(`喇叭設定存好了：${list.length} 顆（interactive 的 pd/speakers.txt 也更新了）`, true);
   return list;
 }
-const health = new net.PdHealth(cfg, bus, () => hub.toControls({ k: 'health', pd: health.status() }));
+// Arena：每 3 秒問一次它的網頁伺服器（http://IP:8080/api/v1/product）。走 OSC 時這也能確認電腦和 Arena 有開
+const arenaH = {};
+async function pingArena() {
+  for (const k of ['wall', 'floor']) {
+    const t = cfg.targets[k];
+    arenaH[k] = !t.enabled ? { enabled: false } : { enabled: true, via: t.via === 'http' ? 'http' : 'osc', host: t.host, ...(await bus.arenaHttp.ping(t)) };
+  }
+}
+pingArena(); setInterval(pingArena, 3000);
+const healthMsg = () => ({ k: 'health', pd: health.status(), arena: arenaH });
+const health = new net.PdHealth(cfg, bus, () => hub.toControls(healthMsg()));
 
 const server = http.createServer(async (req, res) => {
   let url; try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end('bad url'); }
@@ -92,7 +102,7 @@ wss.on('connection', ws => {
       if (!['phone', 'control', 'sim'].includes(m.hello)) return;
       if (m.hello === 'phone' && (typeof m.id !== 'string' || m.id.length > 40)) m.id = undefined;
       me = hub.add(ws, m.hello, m.id || 'c' + nextId++);
-      if (m.hello === 'control') { hub._send(me, { k: 'status', s: engine.status() }); hub._send(me, { k: 'health', pd: health.status() }); hub.logBuf.forEach(e => hub._send(me, e)); hub._count(); }
+      if (m.hello === 'control') { hub._send(me, { k: 'status', s: engine.status() }); hub._send(me, healthMsg()); hub.logBuf.forEach(e => hub._send(me, e)); hub._count(); }
       if (m.hello === 'phone') hub.resendPhone(me, engine.myBallot(me.id));
       if (m.hello === 'sim') { hub._send(me, { k: 'wall', state: bus.wall }); hub._send(me, { k: 'floor', state: bus.floor }); }
       return;
@@ -119,7 +129,7 @@ wss.on('connection', ws => {
   });
 });
 setInterval(() => { if (engine.seg) hub.toControls({ k: 'status', s: engine.status() }); }, 500);
-setInterval(() => hub.toControls({ k: 'health', pd: health.status() }), 2000);
+setInterval(() => hub.toControls(healthMsg()), 2000);
 
 server.listen(cfg.http.port, () => {
   console.log(`午夜鬼堡 interactive 已啟動

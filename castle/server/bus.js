@@ -8,6 +8,7 @@
 //                    └─> 網頁模擬器＋操作台 log  （WebSocket）
 'use strict';
 const osc = require('./osc');
+const { ArenaHttp } = require('./arena-http');
 const fs = require('fs');
 const path = require('path');
 const SOUND_DIR = path.join(__dirname, '..', 'sound');
@@ -29,6 +30,7 @@ class Bus {
     this.subTimers = [];
     this.active = [];       // 正在響的音效：{ id, pri, end, bell }
     this.durCache = {};
+    this.arenaHttp = new ArenaHttp(m => hub.log(m, false));
     for (const R of Object.values(C.ROOMS)) for (const o of Object.values(R.opts)) { PRI2.add(o.snd); PRI2.add(o.res); }
   }
   _dur(id) {               // 從 WAV 檔頭讀長度（秒）；換成正式錄音也會自動更新
@@ -66,7 +68,13 @@ class Bus {
     const t = this.cfg.targets[target];
     const line = `${target} ${address} ${args.map(a => a[1]).join(' ')}`.trim();
     if (!quiet) this.hub.log(line, t && t.enabled);
-    if (t && t.enabled) osc.send(t.host, t.port, address, args);
+    if (t && t.enabled) this._out(target, address, args);
+  }
+  // 真正送出：wall／floor 設 via: "http" 時改走 Arena 的 REST API（見 arena-http.js），其他都是 OSC
+  _out(target, address, args) {
+    const t = this.cfg.targets[target];
+    if (t.via === 'http' && (target === 'wall' || target === 'floor')) this.arenaHttp.send(t, address, args);
+    else osc.send(t.host, t.port, address, args);
   }
   _sim(msg) { this.hub.toSims(msg); }
   _via(id) { return (this.cfg.soundVia.qlab || []).includes(id) ? 'qlab' : this.cfg.soundVia.default; }
@@ -95,7 +103,7 @@ class Bus {
     this._subClear();
     const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1, chars = [...line.text];
     if (!tpl || !this.cfg.targets.wall.enabled) return;
-    const send = s => osc.send(this.cfg.targets.wall.host, this.cfg.targets.wall.port, tpl.replace('{L}', L), [['s', s]]);
+    const send = s => this._out('wall', tpl.replace('{L}', L), [['s', s]]);
     tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(chars.slice(0, i + 1).join('')), t * 1000)));
     this.subTimers.push(setTimeout(() => send(' '), (tt.dur + tt.hold) * 1000));
   }
@@ -173,8 +181,8 @@ class Bus {
     this.spinTimer = setInterval(() => {
       const p = Math.min(1, (Date.now() - t0) / (secs * 1000));
       const deg = (360 * turns * p) % 360;
-      if (this.cfg.targets.floor.enabled) osc.send(this.cfg.targets.floor.host, this.cfg.targets.floor.port, this._addr('rotate', L), [['f', this._rot(deg)]]);
-      if (p >= 1) { clearInterval(this.spinTimer); this.spinTimer = null; if (this.cfg.targets.floor.enabled) osc.send(this.cfg.targets.floor.host, this.cfg.targets.floor.port, this._addr('rotate', L), [['f', this._rot(0)]]); }
+      if (this.cfg.targets.floor.enabled) this._out('floor', this._addr('rotate', L), [['f', this._rot(deg)]]);
+      if (p >= 1) { clearInterval(this.spinTimer); this.spinTimer = null; if (this.cfg.targets.floor.enabled) this._out('floor', this._addr('rotate', L), [['f', this._rot(0)]]); }
     }, 50);
     this.hub.log(`floor 旋轉 ${turns} 圈 / ${secs} 秒（每 50ms 送一次 rotate）`, this.cfg.targets.floor.enabled);
     this._sim({ k: 'floorfx', fx: 'spin', turns, secs });
