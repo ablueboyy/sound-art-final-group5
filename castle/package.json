@@ -12,6 +12,7 @@
     "pd": "node tools/py.js tools/make_pd.py",
     "art": "node tools/py.js tools/prepare_art.py",
     "check": "node tools/check.js",
+    "arena": "node tools/arena_setup.js",
     "pack": "node tools/pack.js"
   },
   "keywords": [],

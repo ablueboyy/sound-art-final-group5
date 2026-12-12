@@ -71,6 +71,8 @@ async function pingArena() {
 }
 pingArena(); setInterval(pingArena, 3000);
 const healthMsg = () => ({ k: 'health', pd: health.status(), arena: arenaH });
+const ArenaSetup = require('./arena-setup');
+let arenaBusy = false;
 const health = new net.PdHealth(cfg, bus, () => hub.toControls(healthMsg()));
 
 const server = http.createServer(async (req, res) => {
@@ -138,6 +140,10 @@ wss.on('connection', ws => {
       else if (m.cmd === 'target') { if (cfg.targets[m.name]) { cfg.targets[m.name].enabled = !!m.on; hub.log(`${m.name} ${m.on ? '開始' : '停止'}送出 OSC`, true); if (m.on) bus.resync(m.name); } }
       else if (m.cmd === 'resync') bus.resync();
       else if (m.cmd === 'spktest') bus._osc('pd', '/sound/spktest', [['i', +m.ch || 0]]);
+      else if (m.cmd === 'arenasetup' && ['wall', 'floor'].includes(m.which) && typeof m.dir === 'string' && m.dir.trim()) {
+        if (arenaBusy) hub.log('Arena 一鍵建圖層：上一次還沒跑完', false);
+        else { arenaBusy = true; ArenaSetup.setup(cfg.targets[m.which], m.which, m.dir, { dry: !!m.dry, log: l => String(l).split('\n').forEach(x => hub.log(x, !m.dry)) }).catch(e => hub.log('!! ' + e.message, false)).finally(() => { arenaBusy = false; }); }
+      }
       else if (m.cmd === 'spkwalk') bus._osc('pd', '/sound/spkwalk', [['i', m.on ? 1 : 0]]);
       else if (m.cmd === 'spksave' && Array.isArray(m.list)) hub._send(me, { k: 'spksaved', list: saveSpeakers(m.list) });
       else if (m.cmd === 'test') {                       // 測試面板：單獨播一個聲音
