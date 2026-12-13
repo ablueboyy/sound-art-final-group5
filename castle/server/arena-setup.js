@@ -12,6 +12,7 @@
 'use strict';
 const C = require('../show/content');
 const { findParam } = require('./arena-http');
+const FONTS = ['Microsoft JhengHei', 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', 'Microsoft YaHei', 'MingLiU'];   // 依序找第一個有的
 
 function fileURL(dir, name) {
   let d = String(dir).trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/').replace(/\/+$/, '');
@@ -63,6 +64,15 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
         const name = findSource(sources, /text\s*block|textblock/i) || findSource(sources, /text/i);
         if (!name && !dry) { res.manual.push(`第 ${L} 層（${layer.name}）第 ${Cn} 格：字幕 Text Block 要手動加（Sources → Text Block）`); continue; }
         await step(`第 ${L} 層第 ${Cn} 格：字幕 Text Block`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, `source:///video/${encodeURIComponent(name || 'Text Block')}`, 'text/plain'));
+        // 預設字型 Arial 沒有中文，字幕會變成方格：換成有中文的字型（Windows 都有微軟正黑體）
+        await step(`第 ${L} 層第 ${Cn} 格：字幕字型換成中文字型`, async () => {
+          if (dry) return req('PUT', `/parameter/by-id/<字幕的 Font>`, { value: FONTS[0] });
+          const font = (await req('GET', `/composition/layers/${L}/clips/${Cn}`)).video?.sourceparams?.Font;
+          if (!font) throw new Error('找不到 Text Block 的 Font');
+          const pick = FONTS.find(f => !font.options || font.options.includes(f));
+          if (!pick) throw new Error('這台電腦沒有中文字型（' + FONTS.join('、') + '）');
+          await req('PUT', `/parameter/by-id/${font.id}`, { value: pick });
+        });
         continue;
       }
       await step(`第 ${L} 層第 ${Cn} 格：${clip}.png`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, fileURL(dir, clip + '.png'), 'text/plain'));
@@ -85,7 +95,7 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
   res.manual.push(
     which === 'wall' ? '構圖：Composition 解析度設 1.1:1（例如 1920×1745）' : '構圖：Composition 解析度照地板投影機',
     '每層的混合模式確認是 Alpha、不透明度 100%；圖是正方形，Transform 的 Fit 選 Height',
-    ...(which === 'wall' ? ['qr 那層：把 QR code 縮小、移到畫面上方', '字幕 Text Block：白字置中、放上方 1/3、選有中文的字型'] : ['shadow 那層：旋轉中心在畫面正中央']),
+    ...(which === 'wall' ? ['qr 那層：把 QR code 縮小、移到畫面上方', '字幕 Text Block：白字置中、放上方 1/3（字型已自動換成中文字型，還是方格的話手動換）'] : ['shadow 那層：旋轉中心在畫面正中央']),
     '最後 Composition → Save 存檔',
   );
   log(`== 完成：成功 ${res.ok} 步、失敗 ${res.fail.length} 步`);
