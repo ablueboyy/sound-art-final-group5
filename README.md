@@ -94,13 +94,17 @@
    - `npm test` 的最後一行是「沒有發現問題」。前面的「提醒」可以不管。
    - `npm run pack` 印出「打包完成」，`castle/dist/` 資料夾裡會有四個 zip。
 
-3. 把 `castle/dist/` 裡的四個 zip（`interactive.zip`、`sound.zip`、`wall.zip`、`floor.zip`）複製到**兩支隨身碟**，一支當備用。
-4. **筆電也要帶去。** 到現場要改設定、重新打包，都在筆電上做。
+3. **現場電腦不能上網**，所以軟體的安裝檔要先下載好帶去：
+   - [Node.js](https://nodejs.org)：Windows 下載 `.msi`，Mac 下載 `.pkg`，選 LTS 版。
+   - [Pure Data](https://puredata.info/downloads/pure-data)：照 sound 電腦的系統下載。
+   - 下載好的安裝檔和 zip 一起放進隨身碟。整套演出程式本身都**不需要網路**：zip 裡已經包好所有套件，網頁也沒有用到外部資源。只要場館內部的網路（`192.168.2.x`）就夠了。
+4. 把 `castle/dist/` 裡的四個 zip（`interactive.zip`、`sound.zip`、`wall.zip`、`floor.zip`）複製到**兩支隨身碟**，一支當備用。
+5. **筆電也要帶去。** 到現場要改設定、重新打包，都在筆電上做。
 
 ### 2-3 要帶的東西
 
 - [ ] 筆電＋充電器（裝好 Git、Node.js）
-- [ ] 兩支隨身碟（裝著四個 zip）
+- [ ] 兩支隨身碟（裝著四個 zip，以及 Node.js、Pure Data 的安裝檔）
 - [ ] 網路線 2～3 條、自己的 Wi-Fi 路由器（場館的 Wi-Fi 不能用時的備案）
 - [ ] 延長線、HDMI／USB-C 轉接頭
 - [ ] 耳機
