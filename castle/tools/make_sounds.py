@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """產生佔位音檔：sound/<id>.wav（48 kHz、單聲道）。
 
+音效和背景音樂先用 tools/sfx_v2.py（第二版，物理模型合成，需要 scipy）；那裡沒有的才用這個檔裡的第一版。
+
 音檔清單來自 show/content.js。台詞是「像說話的雜音」，長度照字數估，
 讓排練時的節奏接近真的；正式錄音做好後，用同一個檔名覆蓋就好。
 已經存在、而且不是佔位檔的音檔不會被覆蓋（佔位檔的清單記在 sound/_placeholders.txt）。
@@ -10,6 +12,11 @@
 import hashlib
 import json, os, subprocess, sys, wave
 import numpy as np
+try:
+    import sfx_v2                      # 第二版音效（物理模型合成），需要 scipy
+except ImportError as e:
+    sfx_v2 = None
+    print(f'!! 沒辦法載入第二版音效（{e}）：先用第一版佔位音效。要第二版請 pip install scipy')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'sound')
@@ -411,7 +418,9 @@ def main():
                 print(f'!! {s["id"]}.wav 讀不了（{e}）：請存成 16 或 24 bit 的 WAV')
             continue                                   # 正式音檔，不覆蓋
         if s['type'] == 'line': y = typewriter(s['type_'], s['who'])
-        else: y = gen(s['kind'])
+        else:
+            y = sfx_v2.make(s['id']) if sfx_v2 else None     # 第二版有這個音效就用第二版
+            if y is None: y = gen(s['kind'])
         write(p, y); ph[s['id']] = sha(p); made += 1
         open(marker, 'w', encoding='utf-8', newline='\n').write(''.join(f'{k} {v}\n' for k, v in sorted(ph.items())))   # 每做一個就記一次，中途當掉也不會把佔位檔當成正式錄音
     ids = {x['id'] for x in lst}
