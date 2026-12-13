@@ -18,7 +18,7 @@ js = js.replace(/const root=document\.body,/, 'const root=box,');
 js = js.replace(/\/\*NET\*\/[\s\S]*\/\*NET-END\*\//, fs.readFileSync(path.join(ROOT, 'teacher', 'mobile-net.js'), 'utf8'));
 const mobile = `// ===== 午夜鬼堡：觀眾手機（由 npm run teacher 從 web/phone.html 產生，不要手改）=====
 const box = document.createElement('div'); box.className = 'castle';
-box.style.cssText = 'position:absolute;inset:0;height:100%;overflow:hidden';
+box.style.cssText = 'position:absolute;inset:0;height:100%;overflow-x:hidden;overflow-y:auto';
 const st = document.createElement('style'); st.textContent = ${JSON.stringify(css)};
 box.innerHTML = ${JSON.stringify(body)};
 if (GameAPI.canvas) GameAPI.canvas.style.display = 'none';
