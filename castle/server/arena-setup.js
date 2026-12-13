@@ -8,7 +8,7 @@
 // API（官方 swagger）：POST /composition/layers/add、POST /composition/columns/add、
 //   POST /composition/layers/{L}/clips/{C}/open（text/plain，內容是 file:///…）、PUT /composition/layers/{L}、
 //   PUT /parameter/by-id/{id}。索引從 1 開始。
-// 沒在真的 Arena 上試過：每一步都會回報成功或失敗，失敗的照 README 第 7 步手動補。
+// 已在 Arena 7.29 實測：27 層、每格的圖、字幕 Text Block 都正確。其他版本每一步會回報成功或失敗，失敗的照 README 第 7 步手動補。
 'use strict';
 const C = require('../show/content');
 const { findParam } = require('./arena-http');

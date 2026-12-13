@@ -213,7 +213,7 @@
 | **OSC**（預設） | Arena 選單 Preferences → OSC → 打開 **OSC Input**。wall 的 port 填 **7000**，floor 填 **7001** | 場館讓我們改 Arena 設定 |
 | **HTTP**（備案） | 不用改 Arena。在 interactive 的 `config.json` 把 wall、floor 的 `"via"` 改成 `"http"`，再重開 interactive | 場館不讓改設定。這是場館的 TD 原本的控制方式，Arena 的 Webserver 應該已經開著 |
 
-HTTP 模式還沒在真的 Arena 上試過。**兩種都試一下，記下哪一種會動。**
+兩種方式都在 Arena 7.29 上實測過，整場跑完畫面都正確。場館的 Arena 版本如果差很多，**兩種都試一下，記下哪一種會動**。
 
 ### 7-2 一鍵建圖層（先試這個，省一小時）
 
@@ -236,7 +236,7 @@ HTTP 模式還沒在真的 Arena 上試過。**兩種都試一下，記下哪一
    - 最後 Composition → Save 存檔。
 6. 有「失敗」的步驟，就照下面的手動做法，只補失敗的那幾格。
 
-> 這個功能只用模擬的 Arena 測過，還沒在真的 Arena 上跑過。整個失敗也沒關係，改用下面的手動做法就好。
+> 這個功能在 Arena 7.29 上實測過：27 層、每一格的圖、字幕的 Text Block 都正確。場館的 Arena 版本不同的話可能有幾步失敗，失敗的照下面的手動做法補。
 
 ### 7-3 手動建圖層（一鍵失敗時用）
 

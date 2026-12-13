@@ -2,6 +2,8 @@
 node_modules
 castle/dist/
 castle/logs/
+# 本機測試用的設定（蓋過 config.json）
+castle/config.local.json
 __pycache__/
 *.pyc
 .DS_Store

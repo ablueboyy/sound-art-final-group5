@@ -4,7 +4,7 @@
 //   --host 192.168.2.101：不用 config.json 裡的 IP
 'use strict';
 const path = require('path');
-const cfg = require(path.join(__dirname, '..', 'config.json'));
+const cfg = require('../server/config').load();
 const { setup } = require('../server/arena-setup');
 const a = process.argv.slice(2), flag = k => { const i = a.indexOf(k); return i < 0 ? null : a.splice(i, k === '--dry' ? 1 : 2)[k === '--dry' ? 0 : 1]; };
 const dry = !!flag('--dry'), host = flag('--host');

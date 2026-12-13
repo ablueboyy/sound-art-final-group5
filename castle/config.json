@@ -46,7 +46,7 @@
     "opacity": "/composition/layers/{L}/video/opacity",
     "rotate": "/composition/layers/{L}/video/effects/transform/rotationz",
     "text": "/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text/params/lines",
-    "_note_text": "字幕圖層 Text Block 的文字參數位址：未實測，到現場用 Arena 的 Edit OSC 點那個文字欄位核對",
+    "_note_text": "字幕圖層 Text Block 的文字參數位址：已在 Arena 7.29 實測可用（中文正常）。場館版本不同時用 Arena 的 Edit OSC 點文字欄位核對",
     "brightness": "",
     "_note_brightness": "「誰說話誰變亮」用：每個元素圖層加 Brightness 效果，填它的 OSC 位址（{L}＝圖層），0.5＝原本亮度。留空＝Arena 不做這個效果"
   },

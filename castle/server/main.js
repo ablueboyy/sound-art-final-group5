@@ -16,7 +16,7 @@ const net = require('./net');
 const C = require('../show/content');
 
 const ROOT = path.join(__dirname, '..');
-const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
+const cfg = require('./config').load();   // config.json ＋（有的話）config.local.json
 if (process.env.PORT) cfg.http.port = +process.env.PORT;
 if (process.env.SPEED) cfg.show.speed = +process.env.SPEED;
 // 也可以用參數（Windows 的 cmd 不支援 SPEED=4 這種寫法）：node server/main.js --speed 4 --port 8081
@@ -161,6 +161,6 @@ server.listen(cfg.http.port, () => {
   模擬器  http://localhost:${cfg.http.port}/sim
   手機    ${phoneURL}
   喇叭對位 http://localhost:${cfg.http.port}/speakers（手機也可以開：${phoneURL}speakers）
-  OSC：${Object.entries(cfg.targets).map(([k, t]) => `${k}=${t.enabled ? t.host + ':' + t.port : '關'}`).join('  ')}　Pd 回應收在 UDP ${health.port}
+  OSC：${Object.entries(cfg.targets).map(([k, t]) => `${k}=${t.enabled ? t.host + ':' + t.port : '關'}`).join('  ')}　Pd 回應收在 UDP ${health.port}${cfg._local ? '　（有 config.local.json：本機測試設定）' : ''}
   這台的位址：${net.addresses().map(a => a.address + '（' + a.name + '）').join('、') || '沒有網路'}`);
 });
