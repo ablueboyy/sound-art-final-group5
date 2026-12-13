@@ -112,13 +112,28 @@ const server = http.createServer(async (req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/ws' });
 let nextId = 1;
+// 老師網站（zaistudio.tw/labs/game）的轉接：大螢幕頁在 interactive 這台的瀏覽器裡開，
+// 用 ws://localhost 連進來（hello:'bridge'）。網站上的每位玩家在這裡變成一支「虛擬手機」，
+// 送給它的訊息包成 {to:玩家id, msg} 交給大螢幕頁，再由網站轉給那支手機。
+const { EventEmitter } = require('events');
+function bridgeMsg(br, m) {
+  const pid = typeof m.pid === 'string' && m.pid.length <= 60 ? 'z:' + m.pid : null;
+  if (!pid) return;
+  if (m.join && !br.ph.has(pid)) {
+    const fake = Object.assign(new EventEmitter(), { readyState: 1, send: s => { if (br.ws.readyState === 1) br.ws.send(JSON.stringify({ to: m.pid, msg: JSON.parse(s) })); } });
+    br.ph.set(pid, fake); const c = hub.add(fake, 'phone', pid); hub.resendPhone(c, engine.myBallot(pid));
+  } else if (m.leave && br.ph.has(pid)) { const f = br.ph.get(pid); br.ph.delete(pid); f.readyState = 3; f.emit('close'); }
+  else if (m.vote && br.ph.has(pid)) engine.ballot(pid, m.vote);
+}
 wss.on('connection', ws => {
   let me = null;
+  ws.on('close', () => { if (me && me.role === 'bridge') { me.ph.forEach(f => { f.readyState = 3; f.emit('close'); }); me.ph.clear(); hub.log('老師網站的大螢幕頁斷線了'); } });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.hello) {
       // 操作台密碼（config.controlKey）：有填才檢查，網址用 /control?key=密碼
       if (m.hello === 'control' && cfg.controlKey && m.key !== cfg.controlKey) { ws.send(JSON.stringify({ k: 'log', t: Date.now(), line: '!! 密碼不對：請用 /control?key=密碼 打開', sent: false })); return ws.close(); }
+      if (m.hello === 'bridge') { me = { role: 'bridge', ws, ph: new Map() }; hub.log('老師網站的大螢幕頁接上了（觀眾手機走老師的網站）'); return; }
       if (!['phone', 'control', 'sim'].includes(m.hello)) return;
       if (m.hello === 'phone' && (typeof m.id !== 'string' || m.id.length > 40)) m.id = undefined;
       me = hub.add(ws, m.hello, m.id || 'c' + nextId++);
@@ -129,6 +144,7 @@ wss.on('connection', ws => {
     }
     if (!me) return;
     if (me.role === 'phone' && m.vote) engine.ballot(me.id, m.vote);
+    if (me.role === 'bridge') return bridgeMsg(me, m);
     if (me.role === 'control') {
       if (m.cmd === 'start') engine.start(!!m.force);
       else if (m.cmd === 'resume') engine.resume();

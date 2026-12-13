@@ -59,10 +59,10 @@ body.scare{background:#6a0008}
 <div id="net">●</div>
 <script>
 {
-const $=id=>document.getElementById(id);
+const root=document.body,$=id=>root.querySelector('#'+id);
 let id=localStorage.getItem('castle-id');if(!id){id='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('castle-id',id)}
-let ws,mine=null,wake=null,fragT,closeT,countT,subT=[];
-const candle=fx=>{document.body.classList.remove('tremble','out','big','dim');void document.body.offsetWidth;if(fx&&fx!=='normal')document.body.classList.add(fx);if(fx==='tremble'&&navigator.vibrate)navigator.vibrate([60,40,60])};
+let ws,send=m=>ws&&ws.readyState===1&&ws.send(JSON.stringify(m)),mine=null,wake=null,fragT,closeT,countT,subT=[];
+const candle=fx=>{root.classList.remove('tremble','out','big','dim');void root.offsetWidth;if(fx&&fx!=='normal')root.classList.add(fx);if(fx==='tremble'&&navigator.vibrate)navigator.vibrate([60,40,60])};
 function voteUI(m){
   clearTimeout(closeT);mine=m.mine||null;
   clearInterval(countT);
@@ -76,7 +76,7 @@ function voteUI(m){
     countT=setInterval(()=>{const s=Math.ceil((end-Date.now())/1000),c=$('count');if(!c)return clearInterval(countT);c.textContent=s<=5&&s>0?s:'';if(s<=0)clearInterval(countT)},200);
   }
 }
-$('vote').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;mine=b.dataset.k;if(navigator.vibrate)navigator.vibrate(25);ws&&ws.readyState===1&&ws.send(JSON.stringify({vote:mine}));[...$('vote').children].forEach(x=>x.classList&&x.classList.toggle('on',x.dataset&&x.dataset.k===mine))});
+$('vote').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;mine=b.dataset.k;if(navigator.vibrate)navigator.vibrate(25);send({vote:mine});[...$('vote').children].forEach(x=>x.classList&&x.classList.toggle('on',x.dataset&&x.dataset.k===mine))});
 function handle(m){
   if(m.t==='idle'){$('vote').innerHTML='';$('bells').style.display='none';$('why').style.display='none';$('frag').style.display='none';$('msg').textContent='蠟燭點亮了。請等待演出開始。';candle('normal')}
   else if(m.t==='vote')voteUI(m);
@@ -86,10 +86,11 @@ function handle(m){
   else if(m.t==='tally')$('vote').querySelectorAll('button').forEach(b=>{const x=b.querySelector('.bar');if(x)x.style.width=Math.round((m.share[b.dataset.k]||0)*100)+'%'});
   else if(m.t==='frag'){$('frag').innerHTML='';$('frag').append(m.text);$('frag').insertAdjacentHTML('beforeend','<small>這句只有你看得到。念出來。</small>');$('frag').style.display='block';clearTimeout(fragT);fragT=setTimeout(()=>$('frag').style.display='none',20000)}
   else if(m.t==='bells'){$('bells').style.display='flex';$('bells').innerHTML=m.list.map(x=>x==null?'<span class="n">○</span>':x?'<span class="g">●</span>':'<span class="r">✕</span>').join('');$('vote').innerHTML='';$('msg').textContent='鐘聲……'}
-  else if(m.t==='scare'){document.body.classList.add('scare');candle('out');if(navigator.vibrate)navigator.vibrate(400);setTimeout(()=>{document.body.classList.remove('scare');candle('normal')},700)}
+  else if(m.t==='scare'){root.classList.add('scare');candle('out');if(navigator.vibrate)navigator.vibrate(400);setTimeout(()=>{root.classList.remove('scare');candle('normal')},700)}
   else if(m.t==='end'){$('vote').innerHTML='';$('msg').textContent=m.escaped?'天亮了。你們逃出來了。':'你們留在古堡裡了。';setTimeout(()=>candle('out'),m.escaped?3000:0);
     if(m.reasons){const w=$('why');w.innerHTML='';m.reasons.forEach(r=>{const p=document.createElement('p');p.innerHTML=`<b class="${r.right?'g':'r'}">${r.right?'●':'✕'} ${r.room}</b> `;p.append(r.why||'');w.append(p)});w.style.display='grid'}}
 }
+/*NET*/
 function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
   ws.onopen=()=>{ws.send(JSON.stringify({hello:'phone',id}));$('net').style.color='#4a7'};
@@ -99,6 +100,7 @@ function connect(){
 $('enter').onclick=async()=>{$('gate').remove();try{wake=await navigator.wakeLock?.request('screen')}catch{}};
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&wake!==null){try{wake=await navigator.wakeLock?.request('screen')}catch{}}});
 connect();
+/*NET-END*/
 }
 </script>
 </body>

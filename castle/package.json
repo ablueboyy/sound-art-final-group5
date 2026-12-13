@@ -13,7 +13,8 @@
     "art": "node tools/py.js tools/prepare_art.py",
     "check": "node tools/check.js",
     "arena": "node tools/arena_setup.js",
-    "pack": "node tools/pack.js"
+    "pack": "node tools/pack.js",
+    "teacher": "node tools/make_teacher.js"
   },
   "keywords": [],
   "author": "",
