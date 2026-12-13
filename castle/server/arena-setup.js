@@ -73,6 +73,16 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
           if (!pick) throw new Error('這台電腦沒有中文字型（' + FONTS.join('、') + '）');
           await req('PUT', `/parameter/by-id/${font.id}`, { value: pick });
         });
+        // 位置：靠上、往下 9%、寬 84%（和模擬器一樣，不擋住畫面中間的人物）。現場不好看再調 Position Y
+        await step(`第 ${L} 層第 ${Cn} 格：字幕放上方`, async () => {
+          if (dry) return req('PUT', `/parameter/by-id/<字幕的 AlignmentVertically／Position Y／Line Width>`, { value: 'Top' });
+          const sp = (await req('GET', `/composition/layers/${L}/clips/${Cn}`)).video?.sourceparams || {};
+          const cv = comp.video || {}, W = cv.width?.value || 1920, H = cv.height?.value || 1080;
+          for (const [k, v] of [['AlignmentVertically', 'Top'], ['Position Y', Math.round(H * 0.09)], ['Line Width', Math.round(W * 0.84)]]) {
+            if (!sp[k]) throw new Error('找不到 Text Block 的 ' + k);
+            await req('PUT', `/parameter/by-id/${sp[k].id}`, { value: v });
+          }
+        });
         continue;
       }
       await step(`第 ${L} 層第 ${Cn} 格：${clip}.png`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, fileURL(dir, clip + '.png'), 'text/plain'));
@@ -95,7 +105,7 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
   res.manual.push(
     which === 'wall' ? '構圖：Composition 解析度設 1.1:1（例如 1920×1745）' : '構圖：Composition 解析度照地板投影機',
     '每層的混合模式確認是 Alpha、不透明度 100%；圖是正方形，Transform 的 Fit 選 Height',
-    ...(which === 'wall' ? ['qr 那層：把 QR code 縮小、移到畫面上方', '字幕 Text Block：白字置中、放上方 1/3（字型已自動換成中文字型，還是方格的話手動換）'] : ['shadow 那層：旋轉中心在畫面正中央']),
+    ...(which === 'wall' ? ['qr 那層：把 QR code 縮小、移到畫面上方', '字幕 Text Block：已自動換中文字型、放上方；到現場看投影，太高或太低就調 Position Y'] : ['shadow 那層：旋轉中心在畫面正中央']),
     '最後 Composition → Save 存檔',
   );
   log(`== 完成：成功 ${res.ok} 步、失敗 ${res.fail.length} 步`);
