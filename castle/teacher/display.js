@@ -33,15 +33,9 @@ GameAPI.onPlayerState((pid, st) => {
   pid = String(pid); join(pid);
   if (st && st.vote && up) { ws.send(JSON.stringify({ pid, vote: String(st.vote) })); votes++; }
 });
-// 也從玩家名單補登（手機還沒送過任何東西時）
-function scanPlayers() {
-  const P = GameAPI.players; if (!P) return;
-  const ids = P instanceof Map ? [...P.keys()] : Array.isArray(P) ? P.map(p => p.id ?? p.playerId) : Object.keys(P);
-  ids.filter(x => x != null).forEach(x => join(String(x)));
-}
+// 只算真的跑我們手機頁的玩家（它們一開始會送 hi）。沒按「準備」的玩家在名單上，但不會跑手機頁，不能算進去
 connect();
 GameAPI.update(() => {
-  if (Math.random() < 0.03) scanPlayers();
   ctx.fillStyle = '#08080c'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center'; ctx.fillStyle = '#ebe3cb'; ctx.font = `900 ${H * 0.08}px serif`; ctx.fillText('午夜鬼堡', W / 2, H * 0.3);
   ctx.font = `${H * 0.035}px sans-serif`;
