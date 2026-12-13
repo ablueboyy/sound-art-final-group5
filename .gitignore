@@ -7,3 +7,4 @@ castle/config.local.json
 __pycache__/
 *.pyc
 .DS_Store
+castle/qr.png

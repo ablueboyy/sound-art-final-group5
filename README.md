@@ -99,7 +99,9 @@
    - [Pure Data](https://puredata.info/downloads/pure-data)：照 sound 電腦的系統下載。
    - 下載好的安裝檔和 zip 一起放進隨身碟。整套演出程式本身都**不需要網路**：zip 裡已經包好所有套件，網頁也沒有用到外部資源。只要場館內部的網路（`192.168.2.x`）就夠了。
 4. 把 `castle/dist/` 裡的四個 zip（`interactive.zip`、`sound.zip`、`wall.zip`、`floor.zip`）複製到**兩支隨身碟**，一支當備用。
-5. **筆電也要帶去。** 到現場要改設定、重新打包，都在筆電上做。
+5. **筆電可以不帶。** 到現場要改的東西都能在 interactive 那台做：
+   - 改 IP 等設定：直接改 interactive 的 `castle/config.json`，改完重開 `npm start`。
+   - 牆上的 QR code 不對：在 interactive 的 `castle` 資料夾打 `npm run qr -- 正確的網址`，會產生 `castle/qr.png`。用手機掃一下確認，再用隨身碟複製到 wall 電腦的 `clips` 資料夾蓋掉舊的，最後在 Arena 第 24 層把 qr.png 重新拖進去一次。
 
 ### 2-3 要帶的東西
 
@@ -274,9 +276,9 @@
 ### 8-A 手機連場館 Wi-Fi（最簡單）
 
 1. 牆上的 QR code 是打包時產生的圖。**打包時填的 `phoneURL` 要是現場 interactive 的 IP。** 不是的話：
-   1. 在筆電的 `castle/config.json` 填好 `phoneURL`。
-   2. 重新打 `npm run pack`。
-   3. 把新的 `dist/wall/clips/qr.png` 換進 wall 的 Arena 第 24 層。
+   1. 在 interactive 的 `castle` 資料夾打 `npm run qr -- http://interactive的IP:8080/`。
+   2. 把產生的 `castle/qr.png` 複製到 wall 電腦的 `clips` 資料夾，蓋掉舊的。
+   3. 在 Arena 第 24 層把 qr.png 重新拖進去一次。
 2. 拿 3～5 支手機連場館 Wi-Fi，掃牆上的 QR code。
 
 **怎麼知道成功了**
@@ -304,7 +306,7 @@ Arena、Pd、操作台都和 A 一模一樣，只有手機的入口不同。
 3. 打開那個房間的大螢幕頁。畫面寫「● 已連上演出伺服器」才對。
    - Chrome 問「要允許這個網站存取區域網路上的裝置嗎」→ 按**允許**。
    - 一直是紅色「還沒連上」：確認演出伺服器有開、這一頁是在 interactive 這台開的。
-4. 牆上的 QR code 要換成這個房間的加入網址：筆電 `castle/config.json` 的 `phoneURL` 填房間網址 → `npm run pack` → 把 `dist/wall/clips/qr.png` 換進 Arena 第 24 層。
+4. 牆上的 QR code 要換成這個房間的加入網址：在 interactive 的 `castle` 資料夾打 `npm run qr -- https://zaistudio.tw/labs/game/mobile?room=房號` → 把 `castle/qr.png` 複製到 wall 的 `clips` 資料夾蓋掉舊的 → Arena 第 24 層重新拖進去一次。
 5. 觀眾**關掉 Wi-Fi**，用行動網路掃 QR code，輸入名字（可以不改）→「加入遊戲」→ **「我準備好了」**。
 6. 大家都按好準備後，在 Host 控制台按 **「啟動遊戲模組」**。手機會出現「點亮蠟燭」，大螢幕頁的「手機 N 支」和操作台的「手機連線」會一起增加。
 7. 之後全部用我們自己的操作台（`/control`）控制，老師的網站不用再碰。

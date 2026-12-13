@@ -14,7 +14,8 @@
     "check": "node tools/check.js",
     "arena": "node tools/arena_setup.js",
     "pack": "node tools/pack.js",
-    "teacher": "node tools/make_teacher.js"
+    "teacher": "node tools/make_teacher.js",
+    "qr": "node tools/qr.js"
   },
   "keywords": [],
   "author": "",

@@ -21,7 +21,7 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
 (async () => {
   fs.rmSync(DIST, { recursive: true, force: true }); fs.mkdirSync(DIST);
   // interactive
-  cp(ROOT, path.join(DIST, 'interactive', 'castle'), p => ['dist', 'logs', '.git'].includes(path.basename(p)) || p.startsWith(path.join(ROOT, 'art')));
+  cp(ROOT, path.join(DIST, 'interactive', 'castle'), p => ['dist', 'logs', '.git', 'config.local.json'].includes(path.basename(p)) || p.startsWith(path.join(ROOT, 'art')));
   fs.writeFileSync(path.join(DIST, 'interactive', '這台要做什麼.md'), part('interactive'));
   // sound
   cp(path.join(ROOT, 'pd'), path.join(DIST, 'sound', 'castle', 'pd'));
@@ -39,6 +39,6 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
   fs.copyFileSync(path.join(ROOT, 'docs', 'Arena圖層表.md'), path.join(DIST, 'floor', 'Arena圖層表.md'));
   fs.writeFileSync(path.join(DIST, 'floor', '這台要做什麼.md'), part('floor'));
   for (const m of ['interactive', 'sound', 'wall', 'floor']) zipDir(path.join(DIST, m), path.join(DIST, m + '.zip'));
-  console.log(`打包完成：dist/（QR code 指到 ${url}${cfg.phoneURL ? '' : '；這是自動偵測的，到現場請在 config.json 填 phoneURL 再打包一次'}）`);
+  console.log(`打包完成：dist/（QR code 指到 ${url}${cfg.phoneURL ? '' : '；這是自動偵測的，到現場在 interactive 打 npm run qr -- 正確網址 重做 qr.png'}）`);
   for (const m of ['interactive', 'sound', 'wall', 'floor']) console.log(`  ${m}.zip  ${(fs.statSync(path.join(DIST, m + '.zip')).size / 1e6).toFixed(1)} MB`);
 })();
