@@ -347,6 +347,7 @@ HTTP 模式還沒在真的 Arena 上試過。**兩種都試一下，記下哪一
 | [`castle/show/content.js`](castle/show/content.js) | 整場的台詞、音效、房間、畫面。**劇情以這個檔為準** |
 | [`castle/docs/`](castle/docs/) | [現場測試清單](castle/docs/現場測試清單.md)、[部署清單](castle/docs/部署清單.md)、[OSC 指令表](castle/docs/OSC指令表.md)、[音檔清單](castle/docs/音檔清單.md)、[Arena 圖層表](castle/docs/Arena圖層表.md) |
 | [`美術素材/`](美術素材/) | 美術原圖和[美術風格規範](美術素材/art_style.md) |
+| [`音效修改清單.md`](音效修改清單.md) | 要換成真的聲音的音效，給音效組 |
 | [`計畫與待辦.md`](計畫與待辦.md) | 進度、待辦、要決定的事 |
 | 其他 `.md`、`.html`、`.pptx` | 早期的劇本和提案。**舊版**，只留作紀錄 |
 
