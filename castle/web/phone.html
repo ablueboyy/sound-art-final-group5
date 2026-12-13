@@ -15,9 +15,10 @@ body.scare{background:#6a0008}
 #top{min-height:3.2em;text-align:center;color:var(--mute);font-size:16px}
 #frag{display:none;max-width:22em;padding:12px 16px;border:1px solid #3a3528;border-radius:4px;background:#14120c;color:#d8cfb4;font-family:"Noto Serif TC",serif;font-size:19px;transform:rotate(-1.5deg)}
 #candle{position:relative;width:120px;height:240px;margin:auto;flex:none;transform-origin:50% 100%;transition:transform .4s,height .4s,margin .4s}
-/* 投票時蠟燭縮小放在按鈕上面（還是會抖，抖是線索），不然小螢幕會疊到按鈕 */
-.voting #candle{height:100px;transform:scale(.42);margin:4px auto}
-.voting #glow{opacity:.5}
+/* 投票開放時把蠟燭藏起來，畫面只留題目和按鈕（蠟燭抖的時候手機還是會震動，線索還在） */
+.voting #candle{display:none}
+/* 空間不夠時不要把每一塊擠扁（會疊在一起），寧可讓整頁捲動 */
+#top,#sub,#bells,#why,#vote{flex-shrink:0}
 #flame{position:absolute;left:50%;bottom:150px;width:34px;height:70px;margin-left:-17px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:radial-gradient(ellipse at 50% 70%,#fff6c8 0 22%,#ffc35a 45%,#e8661e 75%,transparent 78%);transform-origin:50% 100%;animation:flick 1.6s ease-in-out infinite;filter:drop-shadow(0 0 22px #ff9a3c)}
 #glow{position:absolute;left:50%;bottom:120px;width:300px;height:300px;margin-left:-150px;border-radius:50%;background:radial-gradient(circle,#ff9a3c33,transparent 65%);pointer-events:none}
 #wax{position:absolute;left:50%;bottom:0;width:46px;height:150px;margin-left:-23px;background:linear-gradient(90deg,#d9d0b8,#f3ecd8 45%,#c9bfa5);border-radius:6px 6px 2px 2px}
@@ -68,7 +69,7 @@ let ws,send=m=>ws&&ws.readyState===1&&ws.send(JSON.stringify(m)),mine=null,wake=
 const voting=on=>root.classList.toggle('voting',!!on);
 const candle=fx=>{root.classList.remove('tremble','out','big','dim');void root.offsetWidth;if(fx&&fx!=='normal')root.classList.add(fx);if(fx==='tremble'&&navigator.vibrate)navigator.vibrate([60,40,60])};
 function voteUI(m){
-  clearTimeout(closeT);mine=m.mine||null;voting(true);
+  clearTimeout(closeT);mine=m.mine||null;voting(m.open&&!m.chosen);
   clearInterval(countT);
   const timer=m.open&&m.left&&!m.chosen?`<div id="timer"><i></i></div><div id="count"></div>`:'';
   $('vote').innerHTML=`<h2>${m.title}</h2>${timer}`+m.opts.map(o=>`<button data-k="${o.k}" ${m.open?'':'disabled'} class="${o.k===mine?'on':''}${o.k===m.chosen?' chosen':''}">${o.label}<div class="bar"></div></button>`).join('');
@@ -84,7 +85,7 @@ $('vote').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
 function handle(m){
   if(m.t==='idle'){voting(false);$('vote').innerHTML='';$('bells').style.display='none';$('why').style.display='none';$('frag').style.display='none';$('msg').textContent='蠟燭點亮了。請等待演出開始。';candle('normal')}
   else if(m.t==='vote')voteUI(m);
-  else if(m.t==='close'){clearInterval(countT);$('timer')&&$('timer').remove();$('count')&&$('count').remove();[...$('vote').querySelectorAll('button')].forEach(b=>{b.disabled=true;b.classList.toggle('chosen',b.dataset.k===m.chosen)});$('msg').textContent='決定了。';clearTimeout(closeT);closeT=setTimeout(()=>{$('vote').innerHTML='';$('msg').textContent='';voting(false)},4000)}
+  else if(m.t==='close'){voting(false);clearInterval(countT);$('timer')&&$('timer').remove();$('count')&&$('count').remove();[...$('vote').querySelectorAll('button')].forEach(b=>{b.disabled=true;b.classList.toggle('chosen',b.dataset.k===m.chosen)});$('msg').textContent='決定了。';clearTimeout(closeT);closeT=setTimeout(()=>{$('vote').innerHTML='';$('msg').textContent=''},4000)}
   else if(m.t==='candle')candle(m.fx);
   else if(m.t==='sub'){subT.forEach(clearTimeout);subT=[];const ch=[...m.text],el=$('sub');el.className=m.who;el.textContent='';m.at.forEach((t,i)=>subT.push(setTimeout(()=>el.textContent=ch.slice(0,i+1).join(''),t*1000)));subT.push(setTimeout(()=>el.textContent='',(m.at[m.at.length-1]+0.3+m.hold)*1000))}
   else if(m.t==='tally')$('vote').querySelectorAll('button').forEach(b=>{const x=b.querySelector('.bar');if(x)x.style.width=Math.round((m.share[b.dataset.k]||0)*100)+'%'});
