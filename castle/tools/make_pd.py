@@ -22,11 +22,14 @@ SPK_HEAD = """# 喇叭位置：一行一顆，格式「聲道 方位角 仰角�
 """
 VBUS = 16                     # 聲音先分到 16 個虛擬方向（每 22.5°）＋頭頂，再分給實際的喇叭
 TOP_EL = 30
-SHARP = 4                     # 喇叭之間的聲像有多集中（越大越只用最近的兩顆）
+SHARP = 4                     # 保底用：方向附近都沒有喇叭時，才依「最近的」分（例如雙聲道排練）
+SPREAD = 50.0                 # 聲音方向左右幾度內的喇叭一起響（越大越飽滿、方向越模糊）。
+                              # 場館是四圈牆面喇叭、同一方向上下好幾顆：只用最近一顆會只有一顆在響、聽起來很小聲
 
 def arg(name, default=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 MAXCH = int(arg('--max', 64))
+SPREAD = float(arg('--spread', SPREAD))
 
 if '--ring' in sys.argv:
     n, st, sign = int(arg('--ring')), float(arg('--start', 0)), -1 if '--ccw' in sys.argv else 1
@@ -192,7 +195,7 @@ b.save('castle-bell~.pd')
 
 # ---------------- castle-out.pd：虛擬方向 → 實際喇叭，加上喇叭測試 ----------------
 # 開啟時讀 speakers.txt（-c：一行一筆），算出 17 個方向 × 每顆喇叭的音量，送到 castle-g-<方向>-<聲道>。
-# 音量：每顆喇叭依「離這個方向幾度」給權重 1/(角度+1)^SHARP，同一個方向的總功率＝1（接近相鄰兩顆的定位）。
+# 音量：方向左右 SPREAD 度內的喇叭都分到聲音（cos² 遞減），同一個方向的總功率＝1。附近沒有喇叭時才只用最近的。
 # 有耳朵高度的喇叭時，水平方向只用它們；有頭頂喇叭時，頭頂只用它們；沒有就全部一起。
 o = Patch(1400, 900)
 o.text(20, 10, esc(f'castle-out：依 speakers.txt 把 16 個水平方向＋頭頂分給喇叭（最多 {MAXCH} 聲道）。由 tools/make_pd.py 產生，不要手改'))
@@ -269,7 +272,10 @@ w = 360 / VBUS
 for k in range(VBUS + 1):
     x = 200 + (k % 6) * 200; y = 1020 + (k // 6) * 90
     if k < VBUS:
-        e = (f'expr if(castleringn > 0, castlespkel[$f1] < {TOP_EL}, 1) * pow(1 / (abs(fmod(fmod(castlespkaz[$f1] - {w * k:g}, 360) + 540, 360) - 180) + 1), {SHARP}); '
+        # 權重＝（方向 ±SPREAD 度內：cos² 平滑遞減）＋（極小的「最近喇叭」保底）；之後同一方向的總功率會正規化成 1
+        d = f'abs(fmod(fmod(castlespkaz[$f1] - {w * k:g}, 360) + 540, 360) - 180)'
+        e = (f'expr if(castleringn > 0, castlespkel[$f1] < {TOP_EL}, 1) * '
+             f'(pow(cos(min({d}, {SPREAD:g}) * {math.pi / 2 / SPREAD:.6f}), 2) + 0.000001 * pow(1 / ({d} + 1), {SHARP})); '
              f'$f1 + {k * MAXCH}')
     else:
         e = f'expr if(castletopn > 0, castlespkel[$f1] >= {TOP_EL}, 1); $f1 + {k * MAXCH}'
@@ -443,7 +449,15 @@ m.c('rc', 5, 'rup'); m.c('rup', 0, 'rx'); m.c('rup', 1, 'rms'); m.c('rx', 0, 'rp
 m.c('rpk', 0, 'rmsg'); m.c('rmsg', 0, 'rline'); m.c('rline', 0, 'rsend'); m.obj('rb', 1000, 360, 't b'); m.c('rpk', 0, 'rb'); m.c('rb', 0, 'rdel'); m.c('rdel', 0, 'r0'); m.c('r0', 0, 'rsend')
 m.obj('tas', 700, 420, 't b b'); m.msg('dstop', 450, 290, 'stop')
 m.c('rc', 6, 'tas'); m.c('tas', 0, 'allm'); m.c('tas', 1, 'dstop'); m.c('dstop', 0, 'd1'); m.c('dstop', 0, 'd2')
-m.c('dkl', 0, 'dks'); m.c('rcmd', 0, 'rs')
+# 總音量：現場在 castle.pd 直接調（dB，0＝原本、+6≈大一倍、−6≈小一半），和 duck 相乘後送出
+m.text(700, 290, esc('總音量（dB）：0＝原本、+6 大聲、-6 小聲。拖曳或點兩下輸入'))
+m._add('floatatom', 'mvol', 700, 312, '5 -60 24 0 - castle-master -')   # 範圍 −60～+24；有輸出口才接得到 expr
+m.obj('mexp', 700, 340, esc('expr pow(10, min($f1, 24) / 20)'))
+m.msg('mmsg', 700, 365, esc('$1 50')); m.obj('mline', 700, 390, 'line~'); m.obj('mmul', 560, 385, '*~')
+m.msg('m1', 820, 340, '1')
+m.c('mvol', 0, 'mexp'); m.c('mexp', 0, 'mmsg'); m.c('mmsg', 0, 'mline'); m.c('mline', 0, 'mmul', 1)
+m.c('lb', 0, 'm1'); m.c('m1', 0, 'mline')
+m.c('dkl', 0, 'mmul'); m.c('mmul', 0, 'dks'); m.c('rcmd', 0, 'rs')
 m.msg('dkinit', 560, 310, '1')
 m.c('lb', 0, 'dkinit'); m.c('dkinit', 0, 'dkl'); m.c('tas', 1, 'dkinit')   # allstop 也把壓低的音量放回來
 # 喇叭對位（interactive 的 /speakers 頁）：測試某一顆、整份喇叭設定寫進 speakers.txt 並重新讀取

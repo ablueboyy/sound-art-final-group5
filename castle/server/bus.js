@@ -107,6 +107,12 @@ class Bus {
     tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(chars.slice(0, i + 1).join('')), t * 1000)));
     this.subTimers.push(setTimeout(() => send(' '), (tt.dur + tt.hold) * 1000));
   }
+  // 清空牆上的字幕（Text Block 的預設文字不要一直掛在牆上）
+  clearSubtitle() {
+    this._subClear();
+    const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1;
+    if (tpl && this.cfg.targets.wall.enabled) this._out('wall', tpl.replace('{L}', L), [['s', ' ']]);
+  }
   stop(id, fade = 300) {
     if (this._via(id) === 'qlab') this._osc('qlab', `/cue/${id}/stop`);
     else this._osc('pd', '/sound/stop', [['s', id], ['f', fade]]);
@@ -193,7 +199,7 @@ class Bus {
 
   // 重送目前全部狀態（Arena 或 PD 比 interactive 晚開、重開機、或中途才打開某個目標時用）
   resync(target) {        // target 省略＝全部；只開 wall 時不會讓 PD 的底噪從頭播
-    if (!target || target === 'wall') { this.wallState = {}; this._lastTone = null; this._lastDimL = 0; this._wallArena(); }
+    if (!target || target === 'wall') { this.wallState = {}; this._lastTone = null; this._lastDimL = 0; this._wallArena(); this.clearSubtitle(); }
     if (!target || target === 'floor') { this.floorState = {}; this._lastShadow = undefined; this._lastFloorLv = undefined; this._floorArena(); }
     if (!target || target === 'pd' || target === 'qlab') { const a = this.amb; this.amb = undefined; this.ambience(a); }
     this.hub.log('已重送全部狀態', true);

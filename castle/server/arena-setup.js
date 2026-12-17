@@ -11,7 +11,7 @@
 // 已在 Arena 7.29 實測：27 層、每格的圖、字幕 Text Block 都正確。其他版本每一步會回報成功或失敗，失敗的照 README 第 7 步手動補。
 'use strict';
 const C = require('../show/content');
-const { findParam } = require('./arena-http');
+const { findParam, nestBody } = require('./arena-http');
 const FONTS = ['Microsoft JhengHei', 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', 'Microsoft YaHei', 'MingLiU'];   // 依序找第一個有的
 
 function fileURL(dir, name) {
@@ -31,6 +31,11 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
     if (!r.ok) throw new Error(`${method} ${path} → ${r.status} ${(await r.text()).slice(0, 120)}`);
     const txt = await r.text(); return txt ? JSON.parse(txt) : null;
+  };
+  // 設一個 clip 參數：先用 by-id；這版 Arena 沒有 by-id（404）就改成直接修改整個 clip（只帶這個參數）
+  const setClipParam = async (scope, key, p, v) => {
+    try { await req('PUT', `/parameter/by-id/${p.id}`, { value: v }); }
+    catch (e) { if (!/→ 404/.test(e.message)) throw e; await req('PUT', scope, nestBody(['video', 'sourceparams', key], v)); }
   };
   const step = async (what, fn) => {
     try { await fn(); res.ok++; } catch (e) { res.fail.push(`${what}：${e.message}`); log(`✕ ${what}：${e.message}`); }
@@ -71,7 +76,7 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
           if (!font) throw new Error('找不到 Text Block 的 Font');
           const pick = FONTS.find(f => !font.options || font.options.includes(f));
           if (!pick) throw new Error('這台電腦沒有中文字型（' + FONTS.join('、') + '）');
-          await req('PUT', `/parameter/by-id/${font.id}`, { value: pick });
+          await setClipParam(`/composition/layers/${L}/clips/${Cn}`, 'Font', font, pick);
         });
         // 位置：靠上、往下 9%、寬 84%（和模擬器一樣，不擋住畫面中間的人物）。現場不好看再調 Position Y
         await step(`第 ${L} 層第 ${Cn} 格：字幕放上方`, async () => {
@@ -80,8 +85,16 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
           const cv = comp.video || {}, W = cv.width?.value || 1920, H = cv.height?.value || 1080;
           for (const [k, v] of [['AlignmentVertically', 'Top'], ['Position Y', Math.round(H * 0.09)], ['Line Width', Math.round(W * 0.84)]]) {
             if (!sp[k]) throw new Error('找不到 Text Block 的 ' + k);
-            await req('PUT', `/parameter/by-id/${sp[k].id}`, { value: v });
+            await setClipParam(`/composition/layers/${L}/clips/${Cn}`, k, sp[k], v);
           }
+        });
+        // 預設文字（英文單字）清掉，不然開演前牆上會一直掛著
+        await step(`第 ${L} 層第 ${Cn} 格：字幕預設文字清空`, async () => {
+          if (dry) return req('PUT', `/parameter/by-id/<字幕的 Text>`, { value: ' ' });
+          const sp = (await req('GET', `/composition/layers/${L}/clips/${Cn}`)).video?.sourceparams || {};
+          const key = Object.keys(sp).find(k => /^(text|lines)$/i.test(k));
+          if (!key) throw new Error('找不到 Text Block 的 Text');
+          await setClipParam(`/composition/layers/${L}/clips/${Cn}`, key, sp[key], ' ');
         });
         continue;
       }

@@ -37,7 +37,7 @@ class Engine {
     this._clear(); this.bus.killTimers();
     this.s = this._fresh(); this.seg = null; this.vote = null; this.noTell = false;
     const b = this.bus;
-    b.silence(); b.duck(1, 50); b.ambience('amb_gate');
+    b.silence(); b.duck(1, 50); b.ambience('amb_gate'); b.clearSubtitle();
     b.show({ bg: 'gate', els: ['qr'] }); b.wallSet({ fx: null });
     b.floorSet({ tint: null, shadow: null, arrows: { f: 'on', l: null, r: null }, fx: null, dim: 0.5 });
     b.phones({ t: 'idle' });

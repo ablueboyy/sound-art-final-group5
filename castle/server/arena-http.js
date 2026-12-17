@@ -67,12 +67,23 @@ class ArenaHttp {
       const scope = this.base(t) + '/composition/layers/' + L + (c ? '/clips/' + c[1] : '');
       p = findParam(await this._req('GET', scope), (c ? c[2] : rest).split('/').filter(Boolean));
       if (!p) throw new Error(`在第 ${L} 層找不到 ${address} 對應的參數（Arena 裡有加那個效果嗎？）`);
+      p.scope = scope;
       this.ids.set(k, p);
     }
     let val = v;
     if (typeof v === 'number' && typeof p.min === 'number' && typeof p.max === 'number') val = p.min + v * (p.max - p.min);
+    // 有些 Arena 版本沒有 /parameter/by-id（回 404）：改成「直接修改整個 clip／圖層」，只帶這個參數的路徑
+    // （透明度一直都是這樣改的，場館實測可以）。試成功一次就記住，之後都走這條
+    if (p.nested) return this._req('PUT', p.scope, nestBody(p.path, val));
     try { await this._req('PUT', `${this.base(t)}/parameter/by-id/${p.id}`, { value: val }); }
-    catch (e) { this.ids.delete(k); throw e; }   // 圖層內容換過，id 可能失效：下次重新找
+    catch (e) {
+      if (/→ 404$/.test(e.message) && p.path && p.path.every(x => typeof x === 'string')) {
+        await this._req('PUT', p.scope, nestBody(p.path, val));
+        p.nested = true; this.log(`Arena HTTP：這版 Arena 不支援 by-id，${address.split('/').pop()} 改用直接修改（可以用）`);
+        return;
+      }
+      this.ids.delete(k); throw e;   // 圖層內容換過，id 可能失效：下次重新找
+    }
   }
 
   // 檢查 Arena 的網頁伺服器有沒有回應
@@ -87,19 +98,22 @@ class ArenaHttp {
 function findParam(json, segs) {
   const want = norm(segs[segs.length - 1]), ctx = segs.slice(0, -1).map(norm).filter(s => !['video', 'params', 'source', 'effects', 'clips'].includes(s));
   const found = [];
-  (function walk(o, path) {
+  (function walk(o, path, keys) {
     if (!o || typeof o !== 'object') return;
-    if (Array.isArray(o)) { o.forEach((x, i) => walk(x, path)); return; }
+    if (Array.isArray(o)) { o.forEach((x, i) => walk(x, path, [...keys, i])); return; }
     const here = path + '/' + norm(o.name || '');
     for (const [key, val] of Object.entries(o)) {
       if (val && typeof val === 'object' && 'id' in val && 'value' in val && 'valuetype' in val) {
         const nk = norm(key);
-        if (nk === want || (want === 'lines' && nk === 'text')) found.push({ id: val.id, min: val.min, max: val.max, score: ctx.filter(s => (here + '/' + nk).includes(s)).length, exact: nk === want });
-      } else walk(val, here + '/' + norm(key));
+        if (nk === want || (want === 'lines' && nk === 'text')) found.push({ id: val.id, min: val.min, max: val.max, path: [...keys, key], score: ctx.filter(s => (here + '/' + nk).includes(s)).length, exact: nk === want });
+      } else walk(val, here + '/' + norm(key), [...keys, key]);
     }
-  })(json, '');
+  })(json, '', []);
   found.sort((a, b) => (b.exact - a.exact) || (b.score - a.score));
   return found[0] || null;
 }
 
-module.exports = { ArenaHttp, findParam };
+// ['video','sourceparams','Text'] + 值 → { video: { sourceparams: { Text: { value: 值 } } } }
+function nestBody(path, v) { return path.reduceRight((acc, k) => ({ [k]: acc }), { value: v }); }
+
+module.exports = { ArenaHttp, findParam, nestBody };
