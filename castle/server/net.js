@@ -30,12 +30,28 @@ function sameNet(host) {
 
 function bestIP() { return (addresses()[0] || { address: '127.0.0.1' }).address; }
 
+// 讀 OSC 訊息裡的浮點數（位址、型別字串之後，只收 f 和 i）
+function oscFloats(b) {
+  try {
+    let i = b.indexOf(0); i = (i + 4) & ~3;
+    const end = b.indexOf(0, i); const tags = b.toString('latin1', i + 1, end); i = (end + 4) & ~3;
+    const out = [];
+    for (const t of tags) { if (t === 'f') out.push(b.readFloatBE(i)); else if (t === 'i') out.push(b.readInt32BE(i)); else return null; i += 4; }
+    return out;
+  } catch { return null; }
+}
+
 // Pd 健康檢查：每 2 秒送 /sound/ping <我的 IP> <port>，Pd 回 /castle/pong。收到就記時間。
 class PdHealth {
   constructor(cfg, bus, onChange) {
     this.cfg = cfg; this.bus = bus; this.onChange = onChange; this.last = 0; this.port = cfg.replyPort || 9001;
     this.sock = dgram.createSocket('udp4');
-    this.sock.on('message', b => { if (b.toString('latin1').startsWith('/castle/pong')) { const was = this.ok(); this.last = Date.now(); if (!was) this.onChange(); } });
+    this.onLevels = null;   // Pd 每 0.3 秒回報 64 個聲道的輸出音量（dB，0＝沒聲音、100＝滿格）
+    this.sock.on('message', b => {
+      const head = b.toString('latin1', 0, 16);
+      if (head.startsWith('/castle/lev')) { const v = oscFloats(b); if (v && this.onLevels) this.onLevels(v); }
+      if (head.startsWith('/castle/pong') || head.startsWith('/castle/lev')) { const was = this.ok(); this.last = Date.now(); if (!was) this.onChange(); }
+    });
     this.sock.on('error', e => { console.error(`[pd 回應] 收不到 UDP ${this.port}：${e.message}`); });
     this.sock.bind(this.port);
     setInterval(() => this.tick(), 2000);

@@ -27,6 +27,7 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
 #qr{width:120px;height:120px;background:#fff;border-radius:6px;padding:4px}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 @media(max-width:900px){.wrap{grid-template-columns:1fr}}
+#lev{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin-top:4px}#lev i{font-style:normal;font-size:11px;text-align:center;padding:3px 0;border-radius:3px;background:#1c1d27;color:var(--mute)}#lev i.on{color:#000}#lev i.was{outline:1px solid var(--gold)}
 </style>
 </head>
 <body>
@@ -38,6 +39,7 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
   <div style="margin-top:12px" id="seg">待機中</div>
   <div id="bar"><i></i></div>
   <div class="kv"><span>段落時間</span><b id="segt">–</b><span>走過的房間</span><b id="order">–</b><span>響對</span><b id="right">–</b><span>這場的把戲／驚嚇</span><b id="plan">–</b><span>手機連線</span><b id="phones">0</b><span>sound（Pd）</span><b id="pdh">檢查中…</b><span>wall（Arena）</span><b id="ah-wall">檢查中…</b><span>floor（Arena）</span><b id="ah-floor">檢查中…</b></div>
+  <div id="levbox" style="margin-top:10px"><div style="color:var(--mute);font-size:13px">Pd 每個聲道送出的音量（即時；亮＝有聲音）　<button id="levclr" style="font-size:12px;padding:2px 8px">清除累計</button></div><div id="lev"></div><div id="levsum" style="font-size:13px;margin-top:4px;color:var(--mute)">還沒收到 Pd 的音量回報（Pd 要用新版 castle.pd）</div></div>
  </div>
  <div class="card" id="vote"><h2>投票</h2><p style="color:var(--mute);margin:0">目前沒有投票</p></div>
  <div class="card">
@@ -96,7 +98,12 @@ function log(e){
 function connect(){
   ws=new WebSocket('ws://'+location.host+'/ws');
   ws.onopen=()=>{$('log').innerHTML='';ws.send(JSON.stringify({hello:'control',key:new URLSearchParams(location.search).get('key')||''}))};
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
+  const levEl=$('lev'),levWas=new Set();let levCells=[];
+  function lev(v){if(levCells.length!==v.length){levEl.innerHTML=v.map((_,i)=>`<i>${i+1}</i>`).join('');levCells=[...levEl.children]}
+   const now=[];v.forEach((d,i)=>{const c=levCells[i],a=Math.max(0,Math.min(1,(d-40)/50));if(d>40){now.push(i+1);levWas.add(i+1)}c.className=(d>40?'on':'')+(levWas.has(i+1)?' was':'');c.style.background=d>40?`hsl(${120-a*120} 70% ${35+a*20}%)`:''});
+   $('levsum').textContent=`現在有聲音：${now.length?now.join('、'):'（無）'}　｜　清除後出過聲的聲道（金框）共 ${levWas.size} 個`+(levWas.size&&levWas.size<6?'　← 很少：如果 Pd 這裡有亮但喇叭沒響，檢查 Pd 的 Audio Settings 輸出聲道數要 64':'')}
+  $('levclr').onclick=()=>{levWas.clear()};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='lev')lev(m.v);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
   ws.onclose=()=>{$('seg').textContent='與 interactive 程式斷線，重新連線中…';setTimeout(connect,1500)};
 }
 $('arun').onclick=()=>arena(false);$('adry').onclick=()=>arena(true);$('aw').onchange=()=>$('adir').value=localStorage.getItem('adir-'+$('aw').value)||'';$('adir').value=localStorage.getItem('adir-wall')||'';

@@ -74,6 +74,7 @@ const healthMsg = () => ({ k: 'health', pd: health.status(), arena: arenaH });
 const ArenaSetup = require('./arena-setup');
 let arenaBusy = false;
 const health = new net.PdHealth(cfg, bus, () => hub.toControls(healthMsg()));
+health.onLevels = v => hub.toControls({ k: 'lev', v: v.map(x => Math.round(x)) });
 
 const server = http.createServer(async (req, res) => {
   let url; try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end('bad url'); }

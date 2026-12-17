@@ -313,6 +313,15 @@ for k in range(VBUS + 1):
         o.obj(f'gx{k}_{ch}', x, y + 12, '*~ 0')
         o.c(f'd{k}', 0, f'gx{k}_{ch}'); o.c(f'gr{k}_{ch}', 0, f'gx{k}_{ch}', 1); o.c(f'gx{k}_{ch}', 0, 'dac', ch - 1)
 o.c('cb', 0, 'bv'); o.c('bv', 0, f'd{VBUS}')
+# ---- 每個聲道的實際輸出音量（dB，100＝滿格、0＝沒聲音）：寫進 castlelev，castle.pd 定時回報給 interactive 操作台 ----
+o.obj('arr_lev', 900, 140, f'array define castlelev {MAXCH}')
+o.obj('levr', 1200, 2450, 'r castle-levw'); o.obj('levu', 1200, 2475, 'unpack f f'); o.obj('levw', 1200, 2500, 'tabwrite castlelev')
+o.c('levr', 0, 'levu'); o.c('levu', 1, 'levw', 1); o.c('levu', 0, 'levw')
+for ch in range(1, MAXCH + 1):
+    x = 1400 + ((ch - 1) % 16) * 110; y = 2450 + ((ch - 1) // 16) * 75
+    o.obj(f'mE{ch}', x, y, 'env~ 8192'); o.obj(f'mA{ch}', x, y + 22, f'list append {ch - 1}'); o.obj(f'mS{ch}', x, y + 44, 's castle-levw')
+    o.c(f'mE{ch}', 0, f'mA{ch}'); o.c(f'mA{ch}', 0, f'mS{ch}')
+    for k in range(VBUS + 1): o.c(f'gx{k}_{ch}', 0, f'mE{ch}')
 # ---- 喇叭測試：castle-spktest <聲道>（0＝停）；castle-spkwalk 1/0 從聲道 1 依序走到最後一個 ----
 o.obj('rt', 20, 1750, 'r castle-spktest')
 o.obj('tt2', 20, 1775, 't f f f')
@@ -335,7 +344,7 @@ for ch in range(1, MAXCH + 1):
     x = 620 + ((ch - 1) % 8) * 70; y = 1780 + ((ch - 1) // 8) * 50
     o.obj(f'ts{ch}', x, y, f'== {ch}')
     o.obj(f'tx{ch}', x, y + 22, '*~')
-    o.c('rtg', 0, f'ts{ch}'); o.c(f'ts{ch}', 0, f'tx{ch}', 1); o.c('tlev', 0, f'tx{ch}'); o.c(f'tx{ch}', 0, 'dac', ch - 1)
+    o.c('rtg', 0, f'ts{ch}'); o.c(f'ts{ch}', 0, f'tx{ch}', 1); o.c('tlev', 0, f'tx{ch}'); o.c(f'tx{ch}', 0, 'dac', ch - 1); o.c(f'tx{ch}', 0, f'mE{ch}')
 o.obj('rw', 20, 1950, 'r castle-spkwalk')
 o.obj('wt', 20, 1975, 't f f')
 o.obj('wm', 20, 2000, 'metro 1500')
@@ -473,5 +482,10 @@ m.obj('pfmt', 1100, 480, 'oscformat castle pong')
 m.obj('pps', 1100, 505, 'list prepend send'); m.obj('ppt', 1100, 530, 'list trim')
 m.obj('pns', 1100, 555, 'netsend -u -b')
 m.c('rc', 12, 'pl'); m.c('pl', 0, 'ptr'); m.c('ptr', 1, 'pcon'); m.c('pcon', 0, 'pns'); m.c('ptr', 0, 'pfmt'); m.c('pfmt', 0, 'pps'); m.c('pps', 0, 'ppt'); m.c('ppt', 0, 'pns')
+# 每 0.3 秒把 64 個聲道的輸出音量回報給 interactive（/castle/lev，收到第一次 ping 之後才開始送）
+m.obj('lvm', 1300, 400, 'metro 300'); m.msg('lvon', 1300, 375, '1')
+m.obj('lvg', 1300, 425, 'array get castlelev')
+m.obj('lvf', 1300, 450, 'oscformat castle lev')
+m.c('ptr', 1, 'lvon'); m.c('lvon', 0, 'lvm'); m.c('lvm', 0, 'lvg'); m.c('lvg', 0, 'lvf'); m.c('lvf', 0, 'pps')
 m.save('castle.pd')
 print(f'pd/ 產生完成：最多 {MAXCH} 聲道。喇叭位置在 pd/speakers.txt，Pd 開啟時會自己讀')
