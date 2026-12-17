@@ -78,7 +78,7 @@ def build():
     return c
 
 # ---------- 我們自己做的圖層（不是美術組的）：純色疊層、驚嚇閃光、地板佔位 ----------
-from PIL import ImageDraw
+from PIL import ImageDraw, ImageChops, ImageEnhance, ImageFilter
 import random
 def solid(rgb, a=255): return Image.new('RGBA', (N, N), rgb + (a,))
 
@@ -109,6 +109,24 @@ def own_floor():
         ad.polygon([(cx, top), (cx - 120, top + 150), (cx - 45, top + 150), (cx - 45, top + 330), (cx + 45, top + 330), (cx + 45, top + 150), (cx + 120, top + 150)], fill=rgb + (a,))
         return im
     f.update(arrow_dim=arrow((200, 190, 160), 90), arrow_on=arrow((255, 226, 150), 235), arrow_gold=arrow((255, 200, 60), 255), arrow_red=arrow((220, 40, 50), 255))
+    # 美術組的正式地板（有檔案就用，蓋掉上面的佔位）：floor＝莊園（底層）；tint_<房間>＝那個房間整張地板，疊在底層上面
+    FL = {'floor': 'gate', 'tint_hall': 'hall', 'tint_cellar': 'cellar', 'tint_chapel': 'chapel', 'tint_tower': 'tower'}
+    for k, scene in FL.items():
+        cand = [fn for fn in (os.listdir(os.path.join(SRC, P[scene])) if os.path.isdir(os.path.join(SRC, P[scene])) else []) if '地板底圖' in fn]
+        if cand: f[k] = Image.open(os.path.join(SRC, P[scene], sorted(cand)[-1])).convert('RGBA').resize((N, N), Image.LANCZOS)
+    if 'tint_tower' in f:                            # 黎明：鐘塔地板變暖、靠牆那頭亮起來（好結局）
+        t = f['tint_tower'].convert('RGB')
+        t = ImageEnhance.Brightness(Image.blend(t, ImageChops.multiply(t, Image.new('RGB', (N, N), (255, 200, 130))), .5)).enhance(1.5)
+        glow = Image.new('L', (N, N), 0); ImageDraw.Draw(glow).ellipse([N * .15, -N * .45, N * .85, N * .55], fill=90)
+        f['tint_dawn'] = Image.composite(Image.new('RGB', (N, N), (255, 210, 140)), t, glow.filter(ImageFilter.GaussianBlur(200))).convert('RGBA')
+    # 每景共用同一條中央亮路（同美術組的合成預覽）：中間亮、兩側漸黑
+    road = Image.new('L', (N, N), 0); rd = ImageDraw.Draw(road)
+    for x in range(N):
+        t = abs(x - N / 2) / (N / 2); v = min(1, max(0, (0.8 - t) / 0.5)); rd.line([(x, 0), (x, N)], fill=int(255 * v * v * (3 - 2 * v)))
+    road = road.filter(ImageFilter.GaussianBlur(30))
+    for k in list(FL) + ['tint_dawn']:
+        if k in f and f[k].size == (N, N) and f[k].getextrema()[3][0] == 255:   # 只處理美術組的不透明整張圖
+            f[k] = Image.composite(f[k], solid((0, 0, 0)), road)
     f['black'] = solid((0, 0, 0)); f['red'] = solid((140, 0, 12))
     return f
 
@@ -124,7 +142,7 @@ def main():
     out_f = os.path.join(ROOT, 'art', 'floor'); os.makedirs(out_f, exist_ok=True)
     fl = own_floor()
     for k, im in fl.items(): im.save(os.path.join(out_f, k + '.png'), optimize=True)
-    print(f'完成：牆面 {len(c)} 個（art/arena/）、地板 {len(fl)} 個（art/floor/，佔位）')
+    print(f'完成：牆面 {len(c)} 個（art/arena/）、地板 {len(fl)} 個（art/floor/）')
 
 if __name__ == '__main__':
     main()

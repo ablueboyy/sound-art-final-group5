@@ -230,7 +230,7 @@ const WALL_LAYERS = [
 ];
 const FLOOR_LAYERS = [
   { name: 'floor',  clips: ['floor'] },
-  { name: 'tint',   clips: ['tint_hall', 'tint_cellar', 'tint_chapel'] },
+  { name: 'tint',   clips: ['tint_hall', 'tint_cellar', 'tint_chapel', 'tint_tower', 'tint_dawn'] },   // 每個房間整張地板（美術組），蓋在莊園底圖上
   { name: 'shadow', clips: ['shadow'] },        // 影子畫在「前方」，靠旋轉圖層繞觀眾移動
   { name: 'arrowF', clips: ['arrow_dim', 'arrow_on', 'arrow_gold', 'arrow_red'] },
   { name: 'arrowL', clips: ['arrow_dim', 'arrow_on', 'arrow_gold', 'arrow_red'] },

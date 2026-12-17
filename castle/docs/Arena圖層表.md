@@ -47,7 +47,7 @@
 | 圖層 | 名稱 | 格子 |
 |---|---|---|
 | 1 | floor | 1. 石板地（只亮中央一條路，兩側漸黑）（`floor`） |
-| 2 | tint | 1. 暖色疊層（大廳）（`tint_hall`）<br>2. 青色疊層（地窖）（`tint_cellar`）<br>3. 冷色疊層（禮拜堂）（`tint_chapel`） |
+| 2 | tint | 1. 暖色疊層（大廳）（`tint_hall`）<br>2. 青色疊層（地窖）（`tint_cellar`）<br>3. 冷色疊層（禮拜堂）（`tint_chapel`）<br>4. tint_tower（`tint_tower`）<br>5. tint_dawn（`tint_dawn`） |
 | 3 | shadow | 1. 屋主的影子（畫在正前方，靠旋轉圖層繞圈）（`shadow`） |
 | 4 | arrowF | 1. 箭頭・暗（`arrow_dim`）<br>2. 箭頭・亮（`arrow_on`）<br>3. 箭頭・金（`arrow_gold`）<br>4. 箭頭・紅（`arrow_red`） |
 | 5 | arrowL | 1. 箭頭・暗（`arrow_dim`）<br>2. 箭頭・亮（`arrow_on`）<br>3. 箭頭・金（`arrow_gold`）<br>4. 箭頭・紅（`arrow_red`） |

@@ -345,7 +345,7 @@ class Engine {
     const sym = s.order.map(() => null);
     const symEls = () => C.ROOM_KEYS.map(k => { const j = s.order.indexOf(k); const d = C.ROOMS[k].sym; return sym[j] == null ? 'symD' + d : (sym[j] ? 'symG' : 'symR') + d; });
     const cues = [
-      [0, () => { b.ambience('amb_tower'); b.play('stairs', { az: 180 }); b.wallSet({ fx: 'black' }); b.floorSet({ tint: null, shadow: null, dim: 0.5, arrows: { f: null, l: null, r: null } }); b.phones({ t: 'bells', list: [null, null, null] }); }],
+      [0, () => { b.ambience('amb_tower'); b.play('stairs', { az: 180 }); b.wallSet({ fx: 'black' }); b.floorSet({ tint: 'tower', shadow: null, dim: 0.5, arrows: { f: null, l: null, r: null } }); b.phones({ t: 'bells', list: [null, null, null] }); }],
       [1.5, () => { if (wrongs >= 1) this._scare(this.s.scares[3], 'amb_tower'); }],
       [3.5, () => { this._say('d_tower_01'); b.show({ bg: 'tower', els: ['night', 'bell', ...symEls()] }); b.wallSet({ fx: null }); }],
       [6.5, () => this._say('d_tower_02')],
@@ -369,7 +369,7 @@ class Engine {
     const syms = C.ROOM_KEYS.map(k => { const j = this.s.order.indexOf(k); return (this.s.right[j] ? 'symG' : 'symR') + C.ROOMS[k].sym; });
     const reasons = this.s.order.map((k, j) => ({ room: C.ROOMS[k].name, right: this.s.right[j], why: C.ROOMS[k].why }));
     const cues = good ? [
-      [0, () => { b.bell('good'); b.show({ bg: 'tower', els: ['dawnSky', 'bell', ...syms], bright: 1 }); b.floorSet({ dim: 0 }); }],   // 窗外天亮
+      [0, () => { b.bell('good'); b.show({ bg: 'tower', els: ['dawnSky', 'bell', ...syms], bright: 1 }); b.floorSet({ tint: 'dawn', dim: 0 }); }],   // 窗外天亮
       [1.5, () => b.bell('good')],
       [3, () => b.bell('good')],
       [4.5, () => this._say('d_end_good', { tell: 0 })],
