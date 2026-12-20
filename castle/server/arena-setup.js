@@ -34,9 +34,17 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
     const txt = await r.text(); return txt ? JSON.parse(txt) : null;
   };
   // 設一個 clip 參數：先用 by-id；這版 Arena 沒有 by-id（404）就改成直接修改整個 clip（只帶這個參數）
+  // 設一個 clip 參數：先「直接修改整個 clip」（Arena 7.16 的 by-id 會回成功卻不改文字），不行再用 by-id；改完讀回來確認
   const setClipParam = async (scope, key, p, v) => {
-    try { await req('PUT', `/parameter/by-id/${p.id}`, { value: v }); }
-    catch (e) { if (!/→ 404/.test(e.message)) throw e; await req('PUT', scope, nestBody(['video', 'sourceparams', key], v)); }
+    try { await req('PUT', scope, nestBody(['video', 'sourceparams', key], v)); }
+    catch (e) { await req('PUT', `/parameter/by-id/${p.id}`, { value: v }); }
+    if (dry) return;
+    const got = (await req('GET', scope))?.video?.sourceparams?.[key]?.value;
+    if (got !== undefined && String(got) !== String(v)) {
+      await req('PUT', `/parameter/by-id/${p.id}`, { value: v }).catch(() => {});
+      const again = (await req('GET', scope))?.video?.sourceparams?.[key]?.value;
+      if (again !== undefined && String(again) !== String(v)) throw new Error(`${key} 送出去了但 Arena 沒改（現在是 ${JSON.stringify(again)}）`);
+    }
   };
   const step = async (what, fn) => {
     try { await fn(); res.ok++; } catch (e) { res.fail.push(`${what}：${e.message}`); log(`✕ ${what}：${e.message}`); }
@@ -85,10 +93,12 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
           if (dry) return req('PUT', `/parameter/by-id/<字幕的 AlignmentVertically／Position Y／Line Width>`, { value: 'Top' });
           const sp = (await req('GET', `/composition/layers/${L}/clips/${Cn}`)).video?.sourceparams || {};
           const cv = comp.video || {}, W = cv.width?.value || 1920, H = cv.height?.value || 1080;
-          for (const [k, v] of [['AlignmentVertically', 'Top'], ['Position Y', Math.round(H * 0.09)], ['Line Width', Math.round(W * 0.84)]]) {
-            if (!sp[k]) throw new Error('找不到 Text Block 的 ' + k);
-            await setClipParam(`/composition/layers/${L}/clips/${Cn}`, k, sp[k], v);
+          if (sp.AlignmentVertically) {             // 7.29：靠上對齊，往下 9%
+            for (const [k, v] of [['AlignmentVertically', 'Top'], ['Position Y', Math.round(H * 0.09)]]) await setClipParam(`/composition/layers/${L}/clips/${Cn}`, k, sp[k], v);
+          } else {                                   // 7.16 沒有垂直對齊：位置不猜，到現場手動調
+            res.manual.push(`第 ${L} 層字幕：這版 Arena 不能自動放上方，在 Text Block 的 Position Y 手動把字幕移到畫面上方`);
           }
+          if (sp['Line Width']) await setClipParam(`/composition/layers/${L}/clips/${Cn}`, 'Line Width', sp['Line Width'], Math.round(Math.min(W * 0.84, sp['Line Width'].max || 1e9)));
         });
         // 預設文字（英文單字）清掉，不然開演前牆上會一直掛著
         await step(`第 ${L} 層第 ${Cn} 格：字幕預設文字清空`, async () => {

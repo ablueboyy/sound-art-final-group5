@@ -77,6 +77,12 @@ class ArenaHttp {
     // 有些 Arena 版本沒有 /parameter/by-id（回 404）：改成「直接修改整個 clip／圖層」，只帶這個參數的路徑
     // （透明度一直都是這樣改的，場館實測可以）。試成功一次就記住，之後都走這條
     if (p.nested) return this._req('PUT', p.scope, nestBody(p.path, val));
+    // 路徑都是名字（例如字幕的 video/sourceparams/Text）：先用「直接修改」。Arena 7.16 的 by-id 會回成功、卻不改字幕文字
+    if (!p.triedNested && p.path && p.path.every(x => typeof x === 'string')) {
+      p.triedNested = true;
+      try { await this._req('PUT', p.scope, nestBody(p.path, val)); p.nested = true; this.log(`Arena HTTP：${address.split('/').pop()} 用直接修改送出`); return; }
+      catch (e) { this.log(`Arena HTTP：${address.split('/').pop()} 直接修改不行（${e.message}），改用 by-id`); }
+    }
     try { await this._req('PUT', `${this.base(t)}/parameter/by-id/${p.id}`, { value: val }); }
     catch (e) {
       if (/→ 404$/.test(e.message) && p.path && p.path.every(x => typeof x === 'string')) {

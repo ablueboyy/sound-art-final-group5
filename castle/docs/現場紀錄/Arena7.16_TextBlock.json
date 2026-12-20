@@ -1,0 +1,831 @@
+{
+  "id": 1797753369830,
+  "name": {
+    "valuetype": "ParamString",
+    "id": 1797753357630,
+    "value": "Text Block"
+  },
+  "colorid": {
+    "id": 1797753357631,
+    "valuetype": "ParamChoice",
+    "value": "1",
+    "index": 0,
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6"
+    ]
+  },
+  "selected": {
+    "id": 1797753357634,
+    "valuetype": "ParamTrigger",
+    "value": false
+  },
+  "connected": {
+    "value": "Connected",
+    "valuetype": "ParamState",
+    "options": [
+      "Empty",
+      "Disconnected",
+      "Previewing",
+      "Connected",
+      "Connected & previewing"
+    ],
+    "index": 3,
+    "id": 1797753357632
+  },
+  "target": {
+    "id": 1797753357626,
+    "valuetype": "ParamChoice",
+    "value": "Composition Determined",
+    "index": 0,
+    "options": [
+      "Composition Determined",
+      "Active Layer",
+      "Own Layer",
+      "Free Layer",
+      "Denon Player Determined",
+      "Pioneer Player Determined"
+    ]
+  },
+  "triggerstyle": {
+    "id": 1797753357627,
+    "valuetype": "ParamChoice",
+    "value": "Composition Determined",
+    "index": 0,
+    "options": [
+      "Composition Determined",
+      "Normal",
+      "Piano",
+      "Toggle"
+    ]
+  },
+  "beatsnap": {
+    "id": 1797753357623,
+    "valuetype": "ParamChoice",
+    "value": "None",
+    "index": 1,
+    "options": [
+      "Composition Determined",
+      "None",
+      "8 Bars",
+      "4 Bars",
+      "2 Bars",
+      "1 Bar",
+      "1/2 Bar",
+      "1/4 Bar"
+    ]
+  },
+  "ignorecolumntrigger": {
+    "id": 1797753357628,
+    "valuetype": "ParamChoice",
+    "value": "Layer Determined",
+    "index": 0,
+    "options": [
+      "Layer Determined",
+      "On",
+      "Off"
+    ]
+  },
+  "faderstart": {
+    "id": 1797753357629,
+    "valuetype": "ParamChoice",
+    "value": "Layer Determined",
+    "index": 0,
+    "options": [
+      "Layer Determined",
+      "On",
+      "Off"
+    ]
+  },
+  "transporttype": {
+    "id": 1797753357624,
+    "valuetype": "ParamChoice",
+    "value": "Timeline",
+    "index": 0,
+    "options": [
+      "Timeline",
+      "BPM Sync",
+      "SMPTE 1",
+      "SMPTE 2",
+      "Denon DJ",
+      "Pioneer DJ"
+    ]
+  },
+  "transport": {
+    "position": {
+      "id": 1797753376523,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 5000.0,
+      "value": 3153.480999994816
+    },
+    "controls": {
+      "playdirection": {
+        "id": 1797753376549,
+        "valuetype": "ParamChoice",
+        "value": ">",
+        "index": 2,
+        "options": [
+          "<",
+          "||",
+          ">"
+        ]
+      },
+      "playmode": {
+        "id": 1797753376550,
+        "valuetype": "ParamChoice",
+        "value": "Loop",
+        "index": 0,
+        "options": [
+          "Loop",
+          "Bounce",
+          "Random",
+          "Play Once & Clear",
+          "Play Once & Hold"
+        ]
+      },
+      "playmodeaway": {
+        "id": 1797753376551,
+        "valuetype": "ParamChoice",
+        "value": "Restart",
+        "index": 0,
+        "options": [
+          "Restart",
+          "Continue",
+          "Relative"
+        ]
+      },
+      "duration": {
+        "id": 1797753376557,
+        "valuetype": "ParamRange",
+        "min": 0.001,
+        "max": 604800.0,
+        "value": 5.0
+      },
+      "speed": {
+        "id": 1797753376553,
+        "valuetype": "ParamRange",
+        "min": 0.0,
+        "max": 10.0,
+        "value": 1.0
+      }
+    }
+  },
+  "dashboard": {
+    "Link 1": {
+      "id": 1797753357615,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    },
+    "Link 2": {
+      "id": 1797753357616,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    },
+    "Link 3": {
+      "id": 1797753357617,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    },
+    "Link 4": {
+      "id": 1797753357618,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    },
+    "Link 5": {
+      "id": 1797753357619,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    },
+    "Link 6": {
+      "id": 1797753357620,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    },
+    "Link 7": {
+      "id": 1797753357621,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    },
+    "Link 8": {
+      "id": 1797753357622,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 0.0,
+      "view": {
+        "suffix": "",
+        "control_type": "rotary"
+      }
+    }
+  },
+  "audio": null,
+  "video": {
+    "width": 1920,
+    "height": 1745,
+    "opacity": {
+      "id": 1797753376428,
+      "valuetype": "ParamRange",
+      "min": 0.0,
+      "max": 1.0,
+      "value": 1.0
+    },
+    "mixer": {
+      "Blend Mode": {
+        "id": 1797753376432,
+        "valuetype": "ParamChoice",
+        "value": "Layer Determined",
+        "index": 0,
+        "options": [
+          "Layer Determined",
+          "50 Add",
+          "50 Burn",
+          "50 Difference",
+          "50 Distance",
+          "50 Dodge",
+          "50 Lighten",
+          "50 Mask",
+          "50 Multiply",
+          "50 Overlay",
+          "50 Subtract",
+          "Add",
+          "Alpha",
+          "B&W",
+          "Burn",
+          "Cube",
+          "Cut",
+          "Darken",
+          "Difference",
+          "Difference I",
+          "Displace",
+          "Dodge",
+          "Exclusion",
+          "Hard Light",
+          "JitterBug",
+          "Lighten",
+          "LoRez",
+          "Luma Is Alpha",
+          "Luma Key",
+          "Luma Key I",
+          "Meta Mix",
+          "Multiply",
+          "Multi Task",
+          "Noisy",
+          "Overlay",
+          "Parts",
+          "PiP",
+          "Push Down",
+          "Push Left",
+          "Push Right",
+          "Push Up",
+          "RGB",
+          "Rotate X",
+          "Rotate Y",
+          "Screen",
+          "Shift RGB",
+          "Side by Side",
+          "Soft Light",
+          "Static",
+          "Subtract",
+          "Tile",
+          "TimeSwitcher",
+          "to Black",
+          "to Color",
+          "to White",
+          "Twitch",
+          "Wipe Ellipse",
+          "Zoom In",
+          "Zoom Out"
+        ],
+        "view": {
+          "suffix": "",
+          "control_type": "choice_combobox"
+        }
+      }
+    },
+    "effects": [
+      {
+        "id": 1797753376434,
+        "name": "Transform",
+        "display_name": "Transform",
+        "bypassed": null,
+        "mixer": null,
+        "params": {
+          "Position X": {
+            "id": 1797753376439,
+            "valuetype": "ParamRange",
+            "min": -32768.0,
+            "max": 32768.0,
+            "value": 0.0,
+            "view": {
+              "suffix": "",
+              "step": 1.0,
+              "display_units": "real",
+              "control_type": "spinner"
+            }
+          },
+          "Position Y": {
+            "id": 1797753376440,
+            "valuetype": "ParamRange",
+            "min": -32768.0,
+            "max": 32768.0,
+            "value": 0.0,
+            "view": {
+              "suffix": "",
+              "step": 1.0,
+              "display_units": "real",
+              "control_type": "spinner"
+            }
+          },
+          "Scale": {
+            "id": 1797753376436,
+            "valuetype": "ParamRange",
+            "min": 0.0,
+            "max": 1000.0,
+            "value": 100.0,
+            "view": {
+              "suffix": " %",
+              "step": 1.0,
+              "multiplier": 1.0,
+              "display_units": "percent",
+              "control_type": "slider"
+            }
+          },
+          "Scale W": {
+            "id": 1797753376437,
+            "valuetype": "ParamRange",
+            "min": 0.0,
+            "max": 1000.0,
+            "value": 100.0,
+            "view": {
+              "suffix": " %",
+              "step": 1.0,
+              "multiplier": 1.0,
+              "display_units": "percent",
+              "control_type": "slider"
+            }
+          },
+          "Scale H": {
+            "id": 1797753376438,
+            "valuetype": "ParamRange",
+            "min": 0.0,
+            "max": 1000.0,
+            "value": 100.0,
+            "view": {
+              "suffix": " %",
+              "step": 1.0,
+              "multiplier": 1.0,
+              "display_units": "percent",
+              "control_type": "slider"
+            }
+          },
+          "Rotation X": {
+            "id": 1797753376441,
+            "valuetype": "ParamRange",
+            "min": -180.0,
+            "max": 180.0,
+            "value": 0.0,
+            "view": {
+              "suffix": " °",
+              "step": 1.0,
+              "display_units": "degrees",
+              "control_type": "slider"
+            }
+          },
+          "Rotation Y": {
+            "id": 1797753376442,
+            "valuetype": "ParamRange",
+            "min": -180.0,
+            "max": 180.0,
+            "value": 0.0,
+            "view": {
+              "suffix": " °",
+              "step": 1.0,
+              "display_units": "degrees",
+              "control_type": "slider"
+            }
+          },
+          "Rotation Z": {
+            "id": 1797753376443,
+            "valuetype": "ParamRange",
+            "min": -180.0,
+            "max": 180.0,
+            "value": 0.0,
+            "view": {
+              "suffix": " °",
+              "step": 1.0,
+              "display_units": "degrees",
+              "control_type": "slider"
+            }
+          },
+          "Anchor X": {
+            "id": 1797753376444,
+            "valuetype": "ParamRange",
+            "min": -16384.0,
+            "max": 16384.0,
+            "value": 0.0,
+            "view": {
+              "suffix": "",
+              "step": 1.0,
+              "control_type": "slider"
+            }
+          },
+          "Anchor Y": {
+            "id": 1797753376445,
+            "valuetype": "ParamRange",
+            "min": -16384.0,
+            "max": 16384.0,
+            "value": 0.0,
+            "view": {
+              "suffix": "",
+              "step": 1.0,
+              "control_type": "slider"
+            }
+          },
+          "Anchor Z": {
+            "id": 1797753376446,
+            "valuetype": "ParamRange",
+            "min": -16384.0,
+            "max": 16384.0,
+            "value": 0.0,
+            "view": {
+              "suffix": "",
+              "step": 1.0,
+              "control_type": "slider"
+            }
+          }
+        }
+      }
+    ],
+    "description": "Text Block",
+    "fileinfo": null,
+    "r": {
+      "valuetype": "ParamBoolean",
+      "id": 1797753376452,
+      "value": true
+    },
+    "g": {
+      "valuetype": "ParamBoolean",
+      "id": 1797753376453,
+      "value": true
+    },
+    "b": {
+      "valuetype": "ParamBoolean",
+      "id": 1797753376454,
+      "value": true
+    },
+    "a": {
+      "valuetype": "ParamBoolean",
+      "id": 1797753376455,
+      "value": true
+    },
+    "resize": {
+      "id": 1797753376451,
+      "valuetype": "ParamChoice",
+      "value": "Original",
+      "index": 3,
+      "options": [
+        "Fill",
+        "Fit",
+        "Stretch",
+        "Original"
+      ]
+    },
+    "sourceparams": {
+      "Text": {
+        "id": 1797753376375,
+        "valuetype": "ParamText",
+        "value": "Resolume",
+        "view": {
+          "suffix": "",
+          "control_type": "text_multiline"
+        }
+      },
+      "Font": {
+        "id": 1797753376377,
+        "valuetype": "ParamChoice",
+        "value": "Microsoft JhengHei",
+        "index": 31,
+        "options": [
+          "Arial",
+          "Bahnschrift",
+          "Calibri",
+          "Cambria",
+          "Cambria Math",
+          "Candara",
+          "Comic Sans MS",
+          "Consolas",
+          "Constantia",
+          "Corbel",
+          "Courier New",
+          "DFKai-SB",
+          "Ebrima",
+          "Franklin Gothic Medium",
+          "Gabriola",
+          "Gadugi",
+          "Georgia",
+          "HoloLens MDL2 Assets",
+          "Impact",
+          "Ink Free",
+          "Javanese Text",
+          "Leelawadee UI",
+          "Lucida Console",
+          "Lucida Sans Unicode",
+          "MS Gothic",
+          "MS PGothic",
+          "MS UI Gothic",
+          "MV Boli",
+          "Malgun Gothic",
+          "Marlett",
+          "Microsoft Himalaya",
+          "Microsoft JhengHei",
+          "Microsoft JhengHei UI",
+          "Microsoft New Tai Lue",
+          "Microsoft PhagsPa",
+          "Microsoft Sans Serif",
+          "Microsoft Tai Le",
+          "Microsoft YaHei",
+          "Microsoft YaHei UI",
+          "Microsoft Yi Baiti",
+          "MingLiU",
+          "MingLiU-ExtB",
+          "MingLiU_HKSCS",
+          "MingLiU_HKSCS-ExtB",
+          "Mongolian Baiti",
+          "Myanmar Text",
+          "NSimSun",
+          "Nirmala UI",
+          "PMingLiU",
+          "PMingLiU-ExtB",
+          "Palatino Linotype",
+          "Segoe MDL2 Assets",
+          "Segoe Print",
+          "Segoe Script",
+          "Segoe UI",
+          "Segoe UI Emoji",
+          "Segoe UI Historic",
+          "Segoe UI Symbol",
+          "SimSun",
+          "SimSun-ExtB",
+          "Sitka Banner",
+          "Sitka Display",
+          "Sitka Heading",
+          "Sitka Small",
+          "Sitka Subheading",
+          "Sitka Text",
+          "Sylfaen",
+          "Symbol",
+          "Tahoma",
+          "Times New Roman",
+          "Trebuchet MS",
+          "Verdana",
+          "Webdings",
+          "Wingdings",
+          "Yu Gothic",
+          "Yu Gothic UI"
+        ]
+      },
+      "Style": {
+        "id": 1797753376378,
+        "valuetype": "ParamChoice",
+        "value": "Bold",
+        "index": 0,
+        "options": [
+          "Bold",
+          "Light",
+          "Regular"
+        ],
+        "view": {
+          "suffix": "",
+          "control_type": "choice_combobox"
+        }
+      },
+      "Color": {
+        "id": 1797753376387,
+        "valuetype": "ParamColor",
+        "value": "#ffffffff",
+        "palette": [
+          "#000000ff",
+          "#ff0000ff",
+          "#00ff00ff",
+          "#ffff00ff",
+          "#7f7f7fff",
+          "#0000ffff",
+          "#ff00ffff",
+          "#00ffffff",
+          "#ffffffff"
+        ],
+        "view": {
+          "suffix": ""
+        }
+      },
+      "Size": {
+        "id": 1797753376386,
+        "valuetype": "ParamRange",
+        "min": 0.5,
+        "max": 10.0,
+        "value": 1.0,
+        "view": {
+          "suffix": "",
+          "step": 0.1,
+          "display_units": "real"
+        }
+      },
+      "Alignment": {
+        "id": 1797753376379,
+        "valuetype": "ParamChoice",
+        "value": "Center",
+        "index": 1,
+        "options": [
+          "Left",
+          "Center",
+          "Right"
+        ],
+        "view": {
+          "suffix": "",
+          "control_type": "choice_combobox"
+        }
+      },
+      "Line Width": {
+        "id": 1797753376380,
+        "valuetype": "ParamRange",
+        "min": 10.0,
+        "max": 1920.0,
+        "value": 1920.0,
+        "view": {
+          "suffix": "",
+          "step": 1.0,
+          "display_units": "real",
+          "control_type": "spinner"
+        }
+      },
+      "Position X": {
+        "id": 1797753376384,
+        "valuetype": "ParamRange",
+        "min": -32768.0,
+        "max": 32768.0,
+        "value": 0.0,
+        "view": {
+          "suffix": "",
+          "step": 1.0,
+          "display_units": "real",
+          "control_type": "spinner"
+        }
+      },
+      "Position Y": {
+        "id": 1797753376385,
+        "valuetype": "ParamRange",
+        "min": -32768.0,
+        "max": 32768.0,
+        "value": 0.0,
+        "view": {
+          "suffix": "",
+          "step": 1.0,
+          "display_units": "real",
+          "control_type": "spinner"
+        }
+      },
+      "Scale": {
+        "id": 1797753376381,
+        "valuetype": "ParamRange",
+        "min": 0.0,
+        "max": 10.0,
+        "value": 1.0,
+        "view": {
+          "suffix": " %",
+          "multiplier": 100.0,
+          "display_units": "percent"
+        }
+      },
+      "Spacing X": {
+        "id": 1797753376382,
+        "valuetype": "ParamRange",
+        "min": -20.0,
+        "max": 200.0,
+        "value": 0.0,
+        "view": {
+          "suffix": " %",
+          "display_units": "percent"
+        }
+      },
+      "Spacing Y": {
+        "id": 1797753376383,
+        "valuetype": "ParamRange",
+        "min": -100.0,
+        "max": 200.0,
+        "value": 0.0,
+        "view": {
+          "suffix": " %",
+          "display_units": "percent"
+        }
+      },
+      "Outline Color": {
+        "id": 1797753376396,
+        "valuetype": "ParamColor",
+        "value": "#ff0000ff",
+        "palette": [
+          "#000000ff",
+          "#ff0000ff",
+          "#00ff00ff",
+          "#ffff00ff",
+          "#7f7f7fff",
+          "#0000ffff",
+          "#ff00ffff",
+          "#00ffffff",
+          "#ffffffff"
+        ],
+        "view": {
+          "suffix": ""
+        }
+      },
+      "Outline Width": {
+        "id": 1797753376405,
+        "valuetype": "ParamRange",
+        "min": 0.0,
+        "max": 1.0,
+        "value": 0.0,
+        "view": {
+          "suffix": " %",
+          "multiplier": 100.0,
+          "display_units": "percent"
+        }
+      },
+      "Glow In": {
+        "id": 1797753376406,
+        "valuetype": "ParamRange",
+        "min": 0.0,
+        "max": 1.0,
+        "value": 0.0,
+        "view": {
+          "suffix": " %",
+          "multiplier": 100.0,
+          "display_units": "percent"
+        }
+      },
+      "Glow Out": {
+        "id": 1797753376407,
+        "valuetype": "ParamRange",
+        "min": 0.0,
+        "max": 1.0,
+        "value": 0.0,
+        "view": {
+          "suffix": " %",
+          "multiplier": 100.0,
+          "display_units": "percent"
+        }
+      }
+    }
+  },
+  "thumbnail": {
+    "size": 1639,
+    "last_update": "17977616131764844",
+    "is_default": false,
+    "path": "/api/v1/composition/clips/by-id/1797753369830/thumbnail"
+  }
+}
