@@ -34,6 +34,7 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
   await QR.toFile(path.join(DIST, 'wall', 'clips', 'qr.png'), url, { width: 600, margin: 2 });
   fs.copyFileSync(path.join(ROOT, 'docs', 'Arena圖層表.md'), path.join(DIST, 'wall', 'Arena圖層表.md'));
   fs.writeFileSync(path.join(DIST, 'wall', '這台要做什麼.md'), part('wall'));
+  cp(path.join(ROOT, 'fonts'), path.join(DIST, 'wall', 'fonts'));   // 備案：思源宋體＋安裝檔（不用管理員）
   // floor
   cp(path.join(ROOT, 'art', 'floor'), path.join(DIST, 'floor', 'clips'));
   fs.copyFileSync(path.join(ROOT, 'docs', 'Arena圖層表.md'), path.join(DIST, 'floor', 'Arena圖層表.md'));

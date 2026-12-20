@@ -12,6 +12,7 @@
 'use strict';
 const C = require('../show/content');
 const { findParam, nestBody } = require('./arena-http');
+const SERIF = ['Noto Serif TC Medium', 'Noto Serif TC', 'Source Han Serif TC', '思源宋體'];   // 設計上的字幕字型（明體），要另外安裝
 const FONTS = ['Microsoft JhengHei', 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', 'Microsoft YaHei', 'MingLiU'];   // 依序找第一個有的
 
 function fileURL(dir, name) {
@@ -69,12 +70,13 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
         const name = findSource(sources, /text\s*block|textblock/i) || findSource(sources, /text/i);
         if (!name && !dry) { res.manual.push(`第 ${L} 層（${layer.name}）第 ${Cn} 格：字幕 Text Block 要手動加（Sources → Text Block）`); continue; }
         await step(`第 ${L} 層第 ${Cn} 格：字幕 Text Block`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, `source:///video/${encodeURIComponent(name || 'Text Block')}`, 'text/plain'));
-        // 預設字型 Arial 沒有中文，字幕會變成方格：換成有中文的字型（Windows 都有微軟正黑體）
+        // 預設字型 Arial 沒有中文，字幕會變成方格：換成有中文的字型（優先思源宋體；沒裝就用 Windows 都有的微軟正黑體）
         await step(`第 ${L} 層第 ${Cn} 格：字幕字型換成中文字型`, async () => {
           if (dry) return req('PUT', `/parameter/by-id/<字幕的 Font>`, { value: FONTS[0] });
           const font = (await req('GET', `/composition/layers/${L}/clips/${Cn}`)).video?.sourceparams?.Font;
           if (!font) throw new Error('找不到 Text Block 的 Font');
-          const pick = FONTS.find(f => !font.options || font.options.includes(f));
+          // 有裝思源宋體（wall.zip 的 fonts/安裝字型-Windows.bat）就用它；Arena 沒列出字型清單時不冒險，用一定有的微軟正黑體
+          const pick = font.options ? [...SERIF, ...FONTS].find(f => font.options.includes(f)) : FONTS[0];
           if (!pick) throw new Error('這台電腦沒有中文字型（' + FONTS.join('、') + '）');
           await setClipParam(`/composition/layers/${L}/clips/${Cn}`, 'Font', font, pick);
         });
