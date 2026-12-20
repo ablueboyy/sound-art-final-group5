@@ -1,5 +1,5 @@
 // 一鍵建好 Arena 的圖層：透過 Arena 的 Webserver（REST API，port 8080）照 show/content.js 的圖層表
-// 加圖層、加欄位、改圖層名稱、把 clips/ 的圖載進每一格。地板的左右箭頭順便轉好方向。
+// 加圖層、加欄位、改圖層名稱、把 clips/ 的圖載進每一格（地板的影子、左右箭頭都是先畫好方向的圖，不用轉圖層）。
 //
 // 用法：操作台「Arena 一鍵建圖層」，或 npm run arena -- wall "C:\Users\...\wall\clips"
 // 前提：Arena 開著 Preferences → Webserver；先開一個「新的空 composition」（Composition → New）。
@@ -11,7 +11,7 @@
 // 已在 Arena 7.29 實測：27 層、每格的圖、字幕 Text Block 都正確。其他版本每一步會回報成功或失敗，失敗的照 README 第 7 步手動補。
 'use strict';
 const C = require('../show/content');
-const { findParam, nestBody } = require('./arena-http');
+const { nestBody } = require('./arena-http');
 const SERIF = ['Noto Serif TC Medium', 'Noto Serif TC', 'Source Han Serif TC', '思源宋體'];   // 設計上的字幕字型（明體），要另外安裝
 const FONTS = ['Microsoft JhengHei', 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', 'Microsoft YaHei', 'MingLiU'];   // 依序找第一個有的
 
@@ -104,23 +104,10 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
     }
   }
 
-  // 4. 地板：左右箭頭的圖層轉好方向（圖都畫在前方）
-  if (which === 'floor') {
-    for (const [name, deg] of [['arrowL', -90], ['arrowR', 90]]) {
-      const L = layers.findIndex(l => l.name === name) + 1;
-      await step(`${name}（第 ${L} 層）轉 ${deg}°`, async () => {
-        if (dry) return req('PUT', `/parameter/by-id/<第 ${L} 層的 rotationz>`, { value: deg });
-        const p = findParam(await req('GET', `/composition/layers/${L}`), ['transform', 'rotationz']);
-        if (!p) throw new Error('找不到 Transform 的 Rotation Z');
-        await req('PUT', `/parameter/by-id/${p.id}`, { value: deg });
-      });
-    }
-  }
-
   res.manual.push(
     which === 'wall' ? '構圖：Composition 解析度設 1.1:1（例如 1920×1745）' : '構圖：Composition 解析度照地板投影機',
     '每層的混合模式確認是 Alpha、不透明度 100%；圖是正方形，Transform 的 Fit 選 Height',
-    ...(which === 'wall' ? ['qr 那層：把 QR code 縮小、移到畫面上方', '字幕 Text Block：已自動換中文字型、放上方；到現場看投影，太高或太低就調 Position Y'] : ['shadow 那層：旋轉中心在畫面正中央']),
+    ...(which === 'wall' ? ['qr 那層：把 QR code 縮小、移到畫面上方', '字幕 Text Block：已自動換中文字型、放上方；到現場看投影，太高或太低就調 Position Y'] : []),
     '最後 Composition → Save 存檔',
   );
   log(`== 完成：成功 ${res.ok} 步、失敗 ${res.fail.length} 步`);

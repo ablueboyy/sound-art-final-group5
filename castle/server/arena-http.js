@@ -16,6 +16,7 @@ class ArenaHttp {
     this.ids = new Map();        // "host:port|scope|address" → { id, min, max }
     this.busy = new Map();       // 同一個參數上一個請求還沒回來時，只留最新的值（地板旋轉每 50ms 送一次）
     this.lastErr = 0;
+    this.unsupported = new Set();   // by-id 404、又不能直接修改的參數
   }
   base(t) { return `http://${t.host}:${t.httpPort || 8080}/api/v1`; }
 
@@ -61,6 +62,7 @@ class ArenaHttp {
   // 一般參數：找到 id 後用 by-id 設值。OSC 的數值是 0–1，REST 是實際單位，有 min／max 就換算回去
   async _param(t, address, L, rest, v) {
     const k = `${t.host}:${t.httpPort || 8080}|${address}`;
+    if (this.unsupported.has(k)) return;                 // 這版 Arena 改不了這個參數：已經說過一次，不再試
     let p = this.ids.get(k);
     if (!p) {
       const c = rest.match(/^\/clips\/(\d+)(\/.*)$/);
@@ -80,6 +82,10 @@ class ArenaHttp {
       if (/→ 404$/.test(e.message) && p.path && p.path.every(x => typeof x === 'string')) {
         await this._req('PUT', p.scope, nestBody(p.path, val));
         p.nested = true; this.log(`Arena HTTP：這版 Arena 不支援 by-id，${address.split('/').pop()} 改用直接修改（可以用）`);
+        return;
+      }
+      if (/→ 404$/.test(e.message)) {                    // 參數在效果清單（陣列）裡，沒辦法直接修改：這版 Arena 做不到，略過
+        this.unsupported.add(k); this.log(`Arena HTTP：這版 Arena 改不了 ${address.split('/').pop()}（例如地板轉圈），這個效果略過，其他照常`);
         return;
       }
       this.ids.delete(k); throw e;   // 圖層內容換過，id 可能失效：下次重新找

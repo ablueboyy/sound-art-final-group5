@@ -21,7 +21,7 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
 (async () => {
   fs.rmSync(DIST, { recursive: true, force: true }); fs.mkdirSync(DIST);
   // interactive
-  cp(ROOT, path.join(DIST, 'interactive', 'castle'), p => ['dist', 'logs', '.git', 'config.local.json'].includes(path.basename(p)) || p.startsWith(path.join(ROOT, 'art')));
+  cp(ROOT, path.join(DIST, 'interactive', 'castle'), p => ['dist', 'logs', '.git', 'config.local.json', 'fonts', 'qr.png'].includes(path.basename(p)) || p.startsWith(path.join(ROOT, 'art')));
   fs.writeFileSync(path.join(DIST, 'interactive', '這台要做什麼.md'), part('interactive'));
   // sound
   cp(path.join(ROOT, 'pd'), path.join(DIST, 'sound', 'castle', 'pd'));
@@ -30,7 +30,7 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
   // wall
   cp(path.join(ROOT, 'art', 'arena'), path.join(DIST, 'wall', 'clips'));
   const ip = require('../server/net').bestIP();
-  const url = cfg.phoneURL || `http://${ip}:${cfg.http.port}/`;
+  const url = process.argv.find(a => /^https?:\/\//.test(a)) || cfg.phoneURL || `http://${ip}:${cfg.http.port}/`;   // npm run pack -- http://現場網址/
   await QR.toFile(path.join(DIST, 'wall', 'clips', 'qr.png'), url, { width: 600, margin: 2 });
   fs.copyFileSync(path.join(ROOT, 'docs', 'Arena圖層表.md'), path.join(DIST, 'wall', 'Arena圖層表.md'));
   fs.writeFileSync(path.join(DIST, 'wall', '這台要做什麼.md'), part('wall'));
@@ -40,6 +40,6 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
   fs.copyFileSync(path.join(ROOT, 'docs', 'Arena圖層表.md'), path.join(DIST, 'floor', 'Arena圖層表.md'));
   fs.writeFileSync(path.join(DIST, 'floor', '這台要做什麼.md'), part('floor'));
   for (const m of ['interactive', 'sound', 'wall', 'floor']) zipDir(path.join(DIST, m), path.join(DIST, m + '.zip'));
-  console.log(`打包完成：dist/（QR code 指到 ${url}${cfg.phoneURL ? '' : '；這是自動偵測的，到現場在 interactive 打 npm run qr -- 正確網址 重做 qr.png'}）`);
+  console.log(`打包完成：dist/（QR code 指到 ${url}${cfg.phoneURL || process.argv.some(a => /^https?:/.test(a)) ? '' : '；這是自動偵測的，到現場在 interactive 打 npm run qr -- 正確網址 重做 qr.png'}）`);
   for (const m of ['interactive', 'sound', 'wall', 'floor']) console.log(`  ${m}.zip  ${(fs.statSync(path.join(DIST, m + '.zip')).size / 1e6).toFixed(1)} MB`);
 })();

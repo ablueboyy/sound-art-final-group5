@@ -231,10 +231,10 @@ const WALL_LAYERS = [
 const FLOOR_LAYERS = [
   { name: 'floor',  clips: ['floor'] },
   { name: 'tint',   clips: ['tint_hall', 'tint_cellar', 'tint_chapel', 'tint_tower', 'tint_dawn'] },   // 每個房間整張地板（美術組），蓋在莊園底圖上
-  { name: 'shadow', clips: ['shadow'] },        // 影子畫在「前方」，靠旋轉圖層繞觀眾移動
+  { name: 'shadow', clips: [0, 45, 90, 135, 180, 225, 270, 315].map(a => 'shadow_' + a) },   // 影子 8 個方向各一格（不靠旋轉圖層）
   { name: 'arrowF', clips: ['arrow_dim', 'arrow_on', 'arrow_gold', 'arrow_red'] },
-  { name: 'arrowL', clips: ['arrow_dim', 'arrow_on', 'arrow_gold', 'arrow_red'] },
-  { name: 'arrowR', clips: ['arrow_dim', 'arrow_on', 'arrow_gold', 'arrow_red'] },
+  { name: 'arrowL', clips: ['arrowL_dim', 'arrowL_on', 'arrowL_gold', 'arrowL_red'] },
+  { name: 'arrowR', clips: ['arrowR_dim', 'arrowR_on', 'arrowR_gold', 'arrowR_red'] },
   { name: 'fx',     clips: ['black', 'red'] },
 ];
 

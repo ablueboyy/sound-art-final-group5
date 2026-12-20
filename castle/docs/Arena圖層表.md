@@ -48,10 +48,10 @@
 |---|---|---|
 | 1 | floor | 1. 石板地（只亮中央一條路，兩側漸黑）（`floor`） |
 | 2 | tint | 1. 暖色疊層（大廳）（`tint_hall`）<br>2. 青色疊層（地窖）（`tint_cellar`）<br>3. 冷色疊層（禮拜堂）（`tint_chapel`）<br>4. tint_tower（`tint_tower`）<br>5. tint_dawn（`tint_dawn`） |
-| 3 | shadow | 1. 屋主的影子（畫在正前方，靠旋轉圖層繞圈）（`shadow`） |
+| 3 | shadow | 1. shadow_0（`shadow_0`）<br>2. shadow_45（`shadow_45`）<br>3. shadow_90（`shadow_90`）<br>4. shadow_135（`shadow_135`）<br>5. shadow_180（`shadow_180`）<br>6. shadow_225（`shadow_225`）<br>7. shadow_270（`shadow_270`）<br>8. shadow_315（`shadow_315`） |
 | 4 | arrowF | 1. 箭頭・暗（`arrow_dim`）<br>2. 箭頭・亮（`arrow_on`）<br>3. 箭頭・金（`arrow_gold`）<br>4. 箭頭・紅（`arrow_red`） |
-| 5 | arrowL | 1. 箭頭・暗（`arrow_dim`）<br>2. 箭頭・亮（`arrow_on`）<br>3. 箭頭・金（`arrow_gold`）<br>4. 箭頭・紅（`arrow_red`） |
-| 6 | arrowR | 1. 箭頭・暗（`arrow_dim`）<br>2. 箭頭・亮（`arrow_on`）<br>3. 箭頭・金（`arrow_gold`）<br>4. 箭頭・紅（`arrow_red`） |
+| 5 | arrowL | 1. arrowL_dim（`arrowL_dim`）<br>2. arrowL_on（`arrowL_on`）<br>3. arrowL_gold（`arrowL_gold`）<br>4. arrowL_red（`arrowL_red`） |
+| 6 | arrowR | 1. arrowR_dim（`arrowR_dim`）<br>2. arrowR_on（`arrowR_on`）<br>3. arrowR_gold（`arrowR_gold`）<br>4. arrowR_red（`arrowR_red`） |
 | 7 | fx | 1. 全黑（`black`）<br>2. 全紅（`red`） |
 
 - 地板的影子：圖放在正前方邊緣，程式旋轉整個 shadow 圖層，讓影子繞著觀眾移動（0° 前、90° 右）。

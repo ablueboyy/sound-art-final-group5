@@ -243,16 +243,12 @@ class Bus {
   _floorArena() {
     const f = this.floor, want = { floor: f.fx === 'black' ? null : 'floor' };
     if (f.tint) want.tint = 'tint_' + f.tint;
-    if (f.shadow != null && f.fx !== 'black') want.shadow = 'shadow';
+    if (f.shadow != null && f.fx !== 'black') want.shadow = 'shadow_' + (Math.round((((f.shadow % 360) + 360) % 360) / 45) % 8) * 45;
     const A = { f: 'arrowF', l: 'arrowL', r: 'arrowR' };
-    for (const k of ['f', 'l', 'r']) if (f.arrows[k] && f.fx !== 'black') want[A[k]] = 'arrow_' + f.arrows[k];
+    const P = { f: 'arrow_', l: 'arrowL_', r: 'arrowR_' };
+    for (const k of ['f', 'l', 'r']) if (f.arrows[k] && f.fx !== 'black') want[A[k]] = P[k] + f.arrows[k];
     if (f.fx) want.fx = f.fx;
     this._apply('floor', C.FLOOR_LAYERS, want, this.floorState);
-    if (f.shadow != null && f.shadow !== this._lastShadow) {
-      const L = C.FLOOR_LAYERS.findIndex(l => l.name === 'shadow') + 1;
-      this._osc('floor', this._addr('rotate', L), [['f', this._rot(f.shadow)]]);
-    }
-    this._lastShadow = f.shadow;
     const L1 = 1, lv = f.dim ? 1 - f.dim : 1;
     if (lv !== this._lastFloorLv) { this._osc('floor', this._addr('opacity', L1), [['f', lv]]); this._lastFloorLv = lv; }
   }

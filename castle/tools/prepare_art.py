@@ -111,7 +111,11 @@ def own_floor():
         cx, top = N / 2, N * .06
         ad.polygon([(cx, top), (cx - 120, top + 150), (cx - 45, top + 150), (cx - 45, top + 330), (cx + 45, top + 330), (cx + 45, top + 150), (cx + 120, top + 150)], fill=rgb + (a,))
         return im
-    f.update(arrow_dim=arrow((200, 190, 160), 90), arrow_on=arrow((255, 226, 150), 235), arrow_gold=arrow((255, 200, 60), 255), arrow_red=arrow((220, 40, 50), 255))
+    for k, (rgb, a) in dict(dim=((200, 190, 160), 90), on=((255, 226, 150), 235), gold=((255, 200, 60), 255), red=((220, 40, 50), 255)).items():
+        im = arrow(rgb, a)                           # 畫在前方（上緣）；左、右兩組直接轉好（場館的 Arena 不能用 HTTP 旋轉圖層）
+        f['arrow_' + k] = im; f['arrowL_' + k] = im.rotate(90); f['arrowR_' + k] = im.rotate(-90)
+    shadow = f.pop('shadow')                          # 影子：8 個方向各一張（方位角順時針，0＝前方＝圖的上緣、90＝右邊）
+    for az in range(0, 360, 45): f[f'shadow_{az}'] = shadow.rotate(-az)
     # 美術組的正式地板（有檔案就用，蓋掉上面的佔位）：floor＝莊園（底層）；tint_<房間>＝那個房間整張地板，疊在底層上面
     FL = {'floor': 'gate', 'tint_hall': 'hall', 'tint_cellar': 'cellar', 'tint_chapel': 'chapel', 'tint_tower': 'tower'}
     for k, scene in FL.items():
