@@ -16,6 +16,20 @@ const SOUND_DIR = path.join(__dirname, '..', 'sound');
 const PRI2 = new Set(['shriek', 'bang', 'steps_run', 'breath', 'slam', 'clock_odd', 'p_thanks']);
 const C = require('../show/content');
 
+// 把一句話切成每行最多 n 個字（回傳每個字後面可能接著換行的陣列，打字效果照樣一個字一個字長出來）
+function wrapLines(chars, n) {
+  if (!n || chars.length <= n) return chars;
+  const out = chars.slice(), PUNCT = '，。、？！…；：」）', total = chars.length;
+  const lines = Math.ceil(total / n), per = Math.ceil(total / lines);   // 平均分，不要最後一行只剩一兩個字
+  let start = 0;
+  while (total - start > n) {
+    let cut = Math.min(start + per, total) - 1;
+    for (let k = cut; k > start + per / 2; k--) if (PUNCT.includes(chars[k])) { cut = k; break; }   // 附近有標點就在標點後斷
+    out[cut] = out[cut] + '\n'; start = cut + 1;
+  }
+  return out;
+}
+
 class Bus {
   constructor(config, hub) {
     this.cfg = config;
@@ -104,7 +118,8 @@ class Bus {
     const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1, chars = [...line.text];
     if (!tpl || !this.cfg.targets.wall.enabled) return;
     const send = s => this._out('wall', tpl.replace('{L}', L), [['s', s]]);
-    tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(chars.slice(0, i + 1).join('')), t * 1000)));
+    const wrapped = wrapLines(chars, this.cfg.arena.wrap ?? 14);   // Arena 只在空格換行，中文要自己斷：每行最多 wrap 個字，標點後面優先斷
+    tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(wrapped.slice(0, i + 1).join('')), t * 1000)));
     this.subTimers.push(setTimeout(() => send(' '), (tt.dur + tt.hold) * 1000));
   }
   // 清空牆上的字幕（Text Block 的預設文字不要一直掛在牆上）
