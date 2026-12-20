@@ -37,7 +37,7 @@ const stamp = `> 由 \`npm run docs\` 從 show/content.js 產生，不要手改�
   s += `| interactive | sound（Pure Data） | OSC／UDP ${T.pd.port} | 播哪個音檔、從哪個方向、音量、背景音樂、鐘聲 |\n`;
   s += `| interactive | wall（Arena） | OSC／UDP ${T.wall.port} | 哪個圖層亮哪一格、透明度、字幕文字 |\n`;
   s += `| interactive | floor（Arena） | OSC／UDP ${T.floor.port} | 哪個圖層亮哪一格、透明度、影子旋轉角度 |\n`;
-  s += `| interactive | 觀眾手機 | WebSocket（TCP ${cfg.http.port}） | 投票選項、燭火、字幕、碎片、鐘聲結果、結局 |\n`;
+  s += `| interactive | 觀眾手機 | WebSocket（TCP ${cfg.http.port}） | 投票選項、燭火、字幕、鐘聲結果、結局 |\n`;
   s += `| 觀眾手機 | interactive | WebSocket | 投了哪一個 |\n`;
   s += `| 操作台／模擬器（瀏覽器） | interactive | WebSocket | 開始、跳過、緊急停止、指定結果……；模擬器收到和三台一樣的指令 |\n\n`;
   s += `音檔在 sound 和 interactive **兩邊都要有一樣的一份**：sound 用來播，interactive 用來算長度（同時最多兩個音效）和給模擬器播。正本放 interactive，改了就重新打包 \`sound.zip\`。\n\n`;
@@ -52,7 +52,7 @@ const stamp = `> 由 \`npm run docs\` 從 show/content.js 產生，不要手改�
   s += `圖層和格子編號見 [Arena 圖層表](Arena圖層表.md)。\n\n`;
   s += `## 觀眾手機（WebSocket JSON）\n\n手機打開 \`http://<interactive IP>:${cfg.http.port}/\`（QR code）。手機不出聲音，所有聲音都從喇叭。\n\n| t | 內容 |\n|---|---|\n`;
   s += `| idle | 待機：只有蠟燭 |\n| vote | 投票選項（open=false 是先給看、還不能按）；重連時會帶 mine＝自己投過的 |\n| tally | 目前票數比例（不給數字） |\n| close | 投票結果 |\n`;
-  s += `| candle | 燭火：normal／tremble（發抖＝屋主在說話的線索）／out／big／dim |\n| sub | 字幕和打字時間表 |\n| frag | 碎片（每支手機一句不同的） |\n| scare | 全紅閃一下 |\n| bells | 鐘聲結果 ●✕○ |\n| end | 結局，附每一間的解答 |\n\n`;
+  s += `| candle | 燭火：normal／tremble（發抖＝屋主在說話的線索）／out／big／dim |\n| sub | 字幕和打字時間表 |\n| scare | 全紅閃一下 |\n| bells | 鐘聲結果 ●✕○ |\n| end | 結局，附每一間的解答 |\n\n`;
   s += `手機送回：\`{"hello":"phone","id":…}\`（連線）、\`{"vote":"A"}\`（投票）。\n\n`;
   s += `## QLab（目前不用）\n\n所有聲音都走 PD。要改走 QLab：把音檔 id 加進 \`config.json\` 的 \`soundVia.qlab\`，QLab 的 cue 編號＝音檔 id，會送 \`/cue/<id>/start\`、\`/cue/<id>/stop\`，緊急停止送 \`/panic\`。\n`;
   out('OSC指令表.md', s);

@@ -61,6 +61,9 @@ def build():
     c['cellar'] = load(P['cellar'] + '地窖-背景.png')
     wall, broken, bricks = o('cellar', '地窖-完整封磚'), o('cellar', '地窖-破牆'), o('cellar', '地窖-碎磚')
     c.update(wallL=wall, wallR=flip(wall), brokenL=broken, brokenR=flip(broken), bricksL=bricks, bricksR=flip(bricks))
+    # 玻璃裂痕原檔幾乎全透明（平均不透明度 3/255），投影看不到：加粗、提亮、不透明度放大（大廳的線索）
+    cr = o('hall', '大廳-畫像玻璃裂痕'); a = cr.getchannel('A').point(lambda v: min(170, v * 5)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
+    c['crack'] = Image.merge('RGBA', (*Image.new('RGB', cr.size, (205, 212, 196)).split(), a))
     c['chain'] = o('cellar', '地窖-斷鐵鏈'); c['scratch'] = o('cellar', '地窖-求救刮痕')
     c['chapel'] = load(P['chapel'] + '禮拜堂-背景.png')
     c['candle'] = o('chapel', '禮拜堂-主蠟燭與燭芯'); c['flameS'] = o('chapel', '禮拜堂-弱火苗'); c['flameB'] = o('chapel', '禮拜堂-旺火苗')
@@ -114,6 +117,16 @@ def own_floor():
     for k, scene in FL.items():
         cand = [fn for fn in (os.listdir(os.path.join(SRC, P[scene])) if os.path.isdir(os.path.join(SRC, P[scene])) else []) if '地板底圖' in fn]
         if cand: f[k] = Image.open(os.path.join(SRC, P[scene], sorted(cand)[-1])).convert('RGBA').resize((N, N), Image.LANCZOS)
+    if 'tint_cellar' in f:                           # 地窖的線索畫在地上：三短、三長、三短的刮痕（沿著亮路，偏左＝左邊那面牆）
+        im = f['tint_cellar']; sc = Image.new('RGBA', (N, N), (0, 0, 0, 0)); sd = ImageDraw.Draw(sc); rnd = random.Random(7)
+        y = N * .14
+        for k, L in enumerate([70, 70, 70, 230, 230, 230, 70, 70, 70]):
+            x = N * .40 + rnd.uniform(-12, 12); tilt = rnd.uniform(-10, 10)
+            pts = [(x - 16, y), (x + 16, y), (x + 7 + tilt, y + L), (x - 7 + tilt, y + L)]
+            sd.polygon([(px + 6, py + 6) for px, py in pts], fill=(0, 0, 0, 200))     # 刻痕的陰影
+            sd.polygon(pts, fill=(226, 214, 180, 235))
+            y += L + (90 if k in (2, 5) else 42)                                          # 每組之間空大一點
+        im.alpha_composite(sc.filter(ImageFilter.GaussianBlur(1.5)))
     if 'tint_tower' in f:                            # 黎明：鐘塔地板變暖、靠牆那頭亮起來（好結局）
         t = f['tint_tower'].convert('RGB')
         t = ImageEnhance.Brightness(Image.blend(t, ImageChops.multiply(t, Image.new('RGB', (N, N), (255, 200, 130))), .5)).enhance(1.5)

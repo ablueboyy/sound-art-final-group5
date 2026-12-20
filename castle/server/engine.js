@@ -299,7 +299,7 @@ class Engine {
       [34, () => { if (prevRight === true && prev.help) b.play(prev.help); }],
       [37.5, () => optSound(p2[0], { tell: 1, tremble: 1 })],
       [42.5, () => optSound(p2[1], { tell: 1, tremble: 1 })],
-      [50, () => { this._say('d_discuss', { az: R.az }); b.floorSet({ shadow: R.az }); this._openVote('room', R.ask, optList, 20); this._frags(R); }],
+      [50, () => { this._say('d_discuss', { az: R.az }); b.floorSet({ shadow: R.az }); this._openVote('room', R.ask, optList, 20); }],   // 線索不發到手機（改用畫面：大廳裂痕、地窖地上的刮痕）
       [47.5, () => b.play(R.ev, { az: (R.az + 40 + Math.random() * 280) % 360, gain: 0.5 })],
       [54, () => b.floorSet({ shadow: null })],
       [64, () => optSound(p3[0], { gain: 0.4, tell: 1, tremble: 1, quiet: 1 })],

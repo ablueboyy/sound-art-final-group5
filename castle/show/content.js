@@ -130,7 +130,7 @@ const ROOMS = {
     name: '大廳', az: 0, sym: 1, tint: 'hall',
     amb: 'amb_hall', rep: 'rep_hall', ev: 'ev_hall', from: 'd_from_hall', help: 'w_help',
     intro: 'd_hall_intro', q: 'd_hall_q', ask: '屋主躲在哪一幅畫裡？',
-    why: '屋主躲在女人的畫裡（大家會先懷疑男人）。線索待定。',
+    why: '屋主躲在女人的畫裡（大家會先懷疑男人）。線索：只有她那幅畫的玻璃裂開了。',
     light: 'A',              // 選女人＝找到屋主（畫面 A：女人的畫恢復平靜）
     frag: '',                // 線索待定（空的就不發）
     opts: {

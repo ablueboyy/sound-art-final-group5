@@ -9,7 +9,7 @@
 | interactive | sound（Pure Data） | OSC／UDP 9000 | 播哪個音檔、從哪個方向、音量、背景音樂、鐘聲 |
 | interactive | wall（Arena） | OSC／UDP 7000 | 哪個圖層亮哪一格、透明度、字幕文字 |
 | interactive | floor（Arena） | OSC／UDP 7001 | 哪個圖層亮哪一格、透明度、影子旋轉角度 |
-| interactive | 觀眾手機 | WebSocket（TCP 8080） | 投票選項、燭火、字幕、碎片、鐘聲結果、結局 |
+| interactive | 觀眾手機 | WebSocket（TCP 8080） | 投票選項、燭火、字幕、鐘聲結果、結局 |
 | 觀眾手機 | interactive | WebSocket | 投了哪一個 |
 | 操作台／模擬器（瀏覽器） | interactive | WebSocket | 開始、跳過、緊急停止、指定結果……；模擬器收到和三台一樣的指令 |
 
@@ -54,7 +54,6 @@
 | close | 投票結果 |
 | candle | 燭火：normal／tremble（發抖＝屋主在說話的線索）／out／big／dim |
 | sub | 字幕和打字時間表 |
-| frag | 碎片（每支手機一句不同的） |
 | scare | 全紅閃一下 |
 | bells | 鐘聲結果 ●✕○ |
 | end | 結局，附每一間的解答 |
