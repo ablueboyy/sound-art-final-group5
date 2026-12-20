@@ -118,7 +118,7 @@ class Bus {
     const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1, chars = [...line.text];
     if (!tpl || !this.cfg.targets.wall.enabled) return;
     const send = s => this._out('wall', tpl.replace('{L}', L), [['s', s]]);
-    const wrapped = wrapLines(chars, this.cfg.arena.wrap ?? 14);   // Arena 只在空格換行，中文要自己斷：每行最多 wrap 個字，標點後面優先斷
+    const wrapped = wrapLines(chars, this.cfg.arena.wrap || 0);   // 預設不斷行（現場覺得不好看）；config arena.wrap 填數字才會每行最多 wrap 個字
     tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(wrapped.slice(0, i + 1).join('')), t * 1000)));
     this.subTimers.push(setTimeout(() => send(' '), (tt.dur + tt.hold) * 1000));
   }
