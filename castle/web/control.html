@@ -52,6 +52,11 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
   <div class="row" style="margin-top:8px"><span style="color:var(--mute)">排練速度</span><select id="speed"><option>1</option><option>2</option><option>4</option><option>10</option><option>20</option><option>40</option></select><a href="/sim" target="_blank" style="color:var(--gold)">開模擬器 ↗</a><a id="spklink" href="/speakers" target="_blank" style="color:var(--gold)">喇叭對位 ↗</a></div>
  </div>
  <div class="card">
+  <h2>混音（即時生效、會記住）</h2>
+  <p style="color:var(--mute);margin:0 0 8px;font-size:13px">每個聲音已經自動對齊響度（低頻多的會補一點，小喇叭出不來）。這裡再調三類的大小，單位 dB；0＝不變，−6 約小一半。</p>
+  <div id="mix"></div>
+ </div>
+ <div class="card">
   <h2>測試面板：單獨送一個聲音</h2>
   <div class="row"><select id="tid"></select><label>方位 <input id="taz" type="number" value="0" step="15" style="width:5em"></label><label>頭頂 <input id="tel" type="checkbox"></label><label>破綻 <input id="ttell" type="checkbox"></label><button id="tplay">播放</button></div>
   <div class="row" style="margin-top:8px"><button data-bell="good">正確的鐘</button><button data-bell="bad">走調的鐘</button><button data-bell="odd">亂敲一下</button></div>
@@ -76,6 +81,11 @@ let running=false;
 document.querySelectorAll('[data-bell]').forEach(b=>b.onclick=()=>send({cmd:'test',bell:b.dataset.bell}));
 $('tplay').onclick=()=>send({cmd:'test',id:$('tid').value,az:$('taz').value,el:$('tel').checked?1:0,tell:$('ttell').checked});
 $('speed').onchange=()=>send({cmd:'speed',x:$('speed').value});
+const MIXK=[['line','台詞（字幕打字聲）'],['sfx','音效'],['amb','底噪']];
+$('mix').innerHTML=MIXK.map(([k,n])=>`<div class="row" style="margin:4px 0"><span style="width:9em">${n}</span><input type="range" id="mx-${k}" min="-24" max="12" step="1" style="flex:1"><b id="mv-${k}" style="width:4em;text-align:right">0 dB</b></div>`).join('');
+let mixT=null;
+MIXK.forEach(([k])=>{const r=$('mx-'+k);r.oninput=()=>{$('mv-'+k).textContent=r.value+' dB';clearTimeout(mixT);mixT=setTimeout(()=>send({cmd:'mix',mix:Object.fromEntries(MIXK.map(([q])=>[q,+$('mx-'+q).value]))}),150)}});
+function showMix(v){MIXK.forEach(([k])=>{if(v[k]==null)return;$('mx-'+k).value=v[k];$('mv-'+k).textContent=v[k]+' dB'})}
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function status(s){
   running=s.phase==='running';document.getElementById('resume').style.display=s.canResume?'':'none';
@@ -103,7 +113,7 @@ function connect(){
    const now=[];v.forEach((d,i)=>{const c=levCells[i],a=Math.max(0,Math.min(1,(d-40)/50));if(d>40){now.push(i+1);levWas.add(i+1)}c.className=(d>40?'on':'')+(levWas.has(i+1)?' was':'');c.style.background=d>40?`hsl(${120-a*120} 70% ${35+a*20}%)`:''});
    $('levsum').textContent=`現在有聲音：${now.length?now.join('、'):'（無）'}　｜　清除後出過聲的聲道（金框）共 ${levWas.size} 個`+(levWas.size&&levWas.size<6?'　← 很少：如果 Pd 這裡有亮但喇叭沒響，檢查 Pd 的 Audio Settings 輸出聲道數要 64':'')}
   $('levclr').onclick=()=>{levWas.clear()};
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='lev')lev(m.v);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='lev')lev(m.v);else if(m.k==='mix')showMix(m.v);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
   ws.onclose=()=>{$('seg').textContent='與 interactive 程式斷線，重新連線中…';setTimeout(connect,1500)};
 }
 $('arun').onclick=()=>arena(false);$('adry').onclick=()=>arena(true);$('aw').onchange=()=>$('adir').value=localStorage.getItem('adir-'+$('aw').value)||'';$('adir').value=localStorage.getItem('adir-wall')||'';

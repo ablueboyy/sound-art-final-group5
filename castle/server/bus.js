@@ -15,6 +15,12 @@ const SOUND_DIR = path.join(__dirname, '..', 'sound');
 // 同時最多幾個音效（不含背景音樂）。重要的優先：台詞、鐘 3 ＞ 線索、驚嚇、把戲 2 ＞ 其他氣氛音 1
 const PRI2 = new Set(['shriek', 'bang', 'steps_run', 'breath', 'slam', 'clock_odd', 'p_thanks']);
 const C = require('../show/content');
+// 音量：每個聲音的自動補償（tools/loudness.py 量的）＋三類的混音（操作台可以即時調，存在 mix.json）
+const MIX_FILE = path.join(__dirname, '..', 'mix.json');
+const MIX_DEFAULT = { line: -3, sfx: 0, amb: -3 };   // dB；現場覺得台詞太大、其他聽不到 → 台詞先低一點
+const AMB_BASE = 0.35;                               // 底噪原本固定的音量
+const dbLin = db => Math.pow(10, db / 20);
+function readJSON(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } }
 
 // 把一句話切成每行最多 n 個字（回傳每個字後面可能接著換行的陣列，打字效果照樣一個字一個字長出來）
 function wrapLines(chars, n) {
@@ -43,6 +49,8 @@ class Bus {
     this.hlTimers = new Set();
     this.subTimers = [];
     this.active = [];       // 正在響的音效：{ id, pri, end, bell }
+    this.norm = (readJSON(path.join(SOUND_DIR, '_loudness.json')) || {}).db || {};
+    this.mix = { ...MIX_DEFAULT, ...(config.mix || {}), ...(readJSON(MIX_FILE) || {}) };
     this.durCache = {};
     this.arenaHttp = new ArenaHttp(m => hub.log(m, false));
     for (const R of Object.values(C.ROOMS)) for (const o of Object.values(R.opts)) { PRI2.add(o.snd); PRI2.add(o.res); }
@@ -99,7 +107,7 @@ class Bus {
     const line = C.LINES[id];
     const az = opts.az ?? (line && line.az) ?? 0;
     const el = opts.el ?? (line && line.el) ?? 0;
-    const gain = opts.gain ?? 1;
+    const gain = (opts.gain ?? 1) * this._level(id);
     const loop = opts.loop ? 1 : 0, tell = opts.tell === 2 ? 2 : opts.tell ? 1 : 0;   // 1＝回音＋叮，2＝只有回音
     if (!C.LINES[id] && !C.SFX[id]) this.hub.log('!! 未知的聲音 ' + id, false);
     if (!this._admit(id, this._pri(id), this._dur(id) + (tell ? 0.5 : 0), false)) return;
@@ -133,14 +141,23 @@ class Bus {
     else this._osc('pd', '/sound/stop', [['s', id], ['f', fade]]);
     this._sim({ k: 'sound', cmd: 'stop', id, fade });
   }
+  // 這個聲音實際要乘多少：自動補償 × 類別混音
+  _cat(id) { return C.LINES[id] ? 'line' : /^amb_/.test(id) ? 'amb' : 'sfx'; }
+  _level(id) { return dbLin((this.norm[id] || 0) + (this.mix[this._cat(id)] || 0)); }
+  setMix(m) {               // 操作台拉桿：{ line, sfx, amb }（dB，−24～+12）
+    for (const k of Object.keys(MIX_DEFAULT)) if (Number.isFinite(+m[k])) this.mix[k] = Math.max(-24, Math.min(12, Math.round(+m[k])));
+    try { fs.writeFileSync(MIX_FILE, JSON.stringify(this.mix)); } catch (e) { this.hub.log('!! 存不了 mix.json：' + e.message, false); }
+    if (this.amb && this._via(this.amb) !== 'qlab') { const id = this.amb; this.amb = null; this.ambience(id); }   // 底噪馬上換音量
+    return this.mix;
+  }
   ambience(id) {            // 換房間底噪（null＝停）
     if (this.amb === id) return;
     // 舊底噪走哪邊，就從哪邊停掉（PD 和 QLab 之間切換時不會留下舊的）
     if (this.amb && this._via(this.amb) === 'qlab') this._osc('qlab', `/cue/${this.amb}/stop`);
     if (id && this._via(id) === 'qlab') { this._osc('qlab', `/cue/${id}/start`); this._osc('pd', '/sound/amb', [['s', 'none']]); }
-    else this._osc('pd', '/sound/amb', [['s', id || 'none']]);
+    else this._osc('pd', '/sound/amb', id ? [['s', id], ['f', AMB_BASE * this._level(id)]] : [['s', 'none']]);
     this.amb = id;
-    this._sim({ k: 'sound', cmd: 'amb', id });
+    this._sim({ k: 'sound', cmd: 'amb', id, gain: id ? AMB_BASE * this._level(id) : 0 });
   }
   bell(kind) {              // 'good' | 'bad' | 'odd'：PD 即時合成（主要的響聲約 2.5 秒，之後的餘音不算）
     if (!this._admit('bell_' + kind, 3, 2.5, true)) return;

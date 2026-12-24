@@ -249,11 +249,17 @@ class Engine {
   _walk(key) {
     const b = this.bus, R = C.ROOMS[key];
     const cues = [
-      [0, () => { b.wallSet({ fx: 'black' }); b.floorSet({ tint: null, shadow: null, arrows: { f: null, l: null, r: null, [this._arrowKey(R.az)]: 'on' } }); b.play('walk', { az: R.az, gain: 0.7 }); }],
+      [0, () => {
+        if (R.trans) b.show({ bg: R.trans.clip, els: [] }), b.wallSet({ fx: null });   // 牆上播轉場影片（播完剛好停在那個房間）
+        else b.wallSet({ fx: 'black' });
+        b.floorSet({ tint: null, shadow: null, arrows: { f: null, l: null, r: null, [this._arrowKey(R.az)]: 'on' } }); b.play('walk', { az: R.az, gain: 0.7 });
+      }],
       [1, () => b.caption('→ ' + R.name)],
     ];
+    const dur = R.trans ? R.trans.dur - 0.1 : C.TIME.walk;   // 影片比較長就多走幾步
+    for (let t = 4.8; t < dur - 1.5; t += 4.8) cues.push([t, () => b.play('walk', { az: R.az, gain: 0.7 })]);
     this._haunt(cues, 4.5);
-    return { title: '走到' + R.name, dur: C.TIME.walk, cues, end: () => this._room(key) };
+    return { title: '走到' + R.name, dur, cues, end: () => this._room(key) };
   }
 
   // ---------- 房間（88 秒） ----------
@@ -280,7 +286,8 @@ class Engine {
     let result = null;
     const cues = [
       [0, () => {
-        b.wallSet({ fx: 'black' }); b.ambience(R.amb); b.play('door_creak', { az: R.az, gain: 0.6 }); b.play(R.rep, { az: R.az, gain: 0.8 });
+        if (R.trans) b.show(R.wall.main); else b.wallSet({ fx: 'black' });   // 從轉場影片接過來就不黑一下
+        b.ambience(R.amb); b.play('door_creak', { az: R.az, gain: 0.6 }); b.play(R.rep, { az: R.az, gain: 0.8 });
         b.floorSet({ tint: R.tint, shadow: null, dim: 0, arrows: { f: null, l: null, r: null, [this._arrowKey(R.az)]: 'on' } });
       }],
       [0.8, () => { b.show(R.wall.main); b.wallSet({ fx: null }); }],

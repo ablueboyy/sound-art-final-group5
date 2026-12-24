@@ -15,7 +15,7 @@
 | 圖層 | 名稱 | 格子 |
 |---|---|---|
 | 1 | sky | 1. 鐘塔窗外：夜空（鐘塔-原本背景）（`night`）<br>2. 鐘塔窗外：黎明（好結局）（`dawnSky`）<br>3. 鐘塔窗外：失火（壞結局）（`fireSky`） |
-| 2 | bg | 1. 背景：莊園外觀（`gate`）<br>2. 背景：大廳（`hall`）<br>3. 背景：地窖（`cellar`）<br>4. 背景：禮拜堂（`chapel`）<br>5. 背景：鐘塔（洋紅窗戶已去背）（`tower`） |
+| 2 | bg | 1. 背景：莊園外觀（`gate`）<br>2. 背景：大廳（`hall`）<br>3. 背景：地窖（`cellar`）<br>4. 背景：禮拜堂（`chapel`）<br>5. 背景：鐘塔（洋紅窗戶已去背）（`tower`）<br>6. trans1（`trans1`）<br>7. trans2（`trans2`） |
 | 3 | gateDoor | 1. 半開的大門（`gateDoor`） |
 | 4 | gateGlow | 1. 門縫的光（`gateGlow`） |
 | 5 | woman | 1. 女人畫像（哭泣）（`woman`）<br>2. 女人畫像（安息）（`womanRest`） |

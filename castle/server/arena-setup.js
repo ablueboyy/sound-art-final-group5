@@ -110,13 +110,13 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
         });
         continue;
       }
-      await step(`第 ${L} 層第 ${Cn} 格：${clip}.png`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, fileURL(dir, clip + '.png'), 'text/plain'));
+      await step(`第 ${L} 層第 ${Cn} 格：${C.clipFile(clip)}`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, fileURL(dir, C.clipFile(clip)), 'text/plain'));
     }
   }
 
   res.manual.push(
-    which === 'wall' ? '構圖：Composition 解析度設 1.1:1（例如 1920×1745）' : '構圖：Composition 解析度照地板投影機',
-    '每層的混合模式確認是 Alpha、不透明度 100%；圖是正方形，Transform 的 Fit 選 Height',
+    which === 'wall' ? '構圖：Composition 解析度設 16:9（1920×1080，跟場館投影一樣）' : '構圖：Composition 解析度照地板投影機',
+    '每層的混合模式確認是 Alpha、不透明度 100%；圖都是 1920×1080，剛好填滿畫面（composition 不用縮放）',
     ...(which === 'wall' ? ['qr 那層：把 QR code 縮小、移到畫面上方', '字幕 Text Block：已自動換中文字型、放上方；到現場看投影，太高或太低就調 Position Y'] : []),
     '最後 Composition → Save 存檔',
   );

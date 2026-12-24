@@ -145,6 +145,7 @@ const ROOMS = {
   },
   cellar: {
     name: '地窖', az: 270, sym: 0, tint: 'cellar',
+    trans: { clip: 'trans1', dur: 15 },   // 走過來時牆上播轉場影片：大廳 → 走廊、下樓 → 地窖
     amb: 'amb_cellar', rep: 'rep_cellar', ev: 'ev_cellar', from: 'd_from_cellar', help: 'p_help',
     intro: 'd_cellar_intro', q: 'd_cellar_q', ask: '要砸開哪一面牆？',
     why: '左邊敲的是 SOS：三短、三長、三短，跟地上的刮痕一樣。右邊亂敲的是屋主。',
@@ -162,6 +163,7 @@ const ROOMS = {
   },
   chapel: {
     name: '禮拜堂', az: 90, sym: 2, tint: 'chapel',
+    trans: { clip: 'trans2', dur: 5.4 },  // 地窖 → 上樓 → 禮拜堂
     amb: 'amb_chapel', rep: 'rep_chapel', ev: 'ev_chapel', help: null,
     intro: 'd_chapel_intro', q: 'd_chapel_q', ask: '蠟燭要留著，還是吹掉？',
     why: '外面那東西是看光找人的。蠟燭吹掉，它就走過去了。',
@@ -197,11 +199,11 @@ const TIME = {
 // ---------- 畫面：Arena 圖層對照 ----------
 // 圖層由下往上。每個圖層裡的 clips 互斥（同一時間最多亮一個）。
 // 這張表要跟現場 Arena 的 composition 一模一樣：第幾層、第幾格。
-// 牆面 1.1:1（寬：高），畫面 1:1 置中；上方 1/3 是黑色漸層，放字幕和提示（美術原檔已經做好漸層）。
+// 牆面 16:9（1920×1080，場館投影實測）；美術組 16:9 版原檔。上方是黑色漸層，放字幕和提示。
 // 每個 clip 的圖檔是 art/arena/<clip>.png（tools/prepare_art.py 從美術原檔產生）。
 const WALL_LAYERS = [
   { name: 'sky',     clips: ['night', 'dawnSky', 'fireSky'] },     // 鐘塔窗外，墊在背景下面（背景的窗戶已去背）
-  { name: 'bg',      clips: ['gate', 'hall', 'cellar', 'chapel', 'tower'] },
+  { name: 'bg',      clips: ['gate', 'hall', 'cellar', 'chapel', 'tower', 'trans1', 'trans2'] },   // trans1／trans2 是轉場影片（mp4）
   { name: 'gateDoor', clips: ['gateDoor'] },
   { name: 'gateGlow', clips: ['gateGlow'] },
   { name: 'woman',   clips: ['woman', 'womanRest'] },
@@ -264,4 +266,6 @@ function soundList() {
   return out;
 }
 
-module.exports = { LINES, SFX, ROOMS, ROOM_KEYS, FRAGS, TIME, WALL_LAYERS, FLOOR_LAYERS, soundList, typeTimes };
+const VIDEO = new Set(['trans1', 'trans2']);                 // 這些 clip 是影片
+const clipFile = c => c + (VIDEO.has(c) ? '.mp4' : '.png');
+module.exports = { VIDEO, clipFile, LINES, SFX, ROOMS, ROOM_KEYS, FRAGS, TIME, WALL_LAYERS, FLOOR_LAYERS, soundList, typeTimes };

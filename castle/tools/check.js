@@ -23,7 +23,10 @@ for (const [k, R] of Object.entries(C.ROOMS)) {
 }
 // 檔案
 for (const s of C.soundList()) if (!fs.existsSync(path.join(ROOT, 'sound', s.id + '.wav'))) bad.push(`缺音檔 sound/${s.id}.wav（跑 npm run sounds）`);
-for (const c of wall) if (!OWN.has(c) && !fs.existsSync(path.join(ROOT, 'art', 'arena', c + '.png'))) bad.push(`缺牆面圖 art/arena/${c}.png（跑 npm run art）`);
+{ const ln = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'sound', '_loudness.json'), 'utf8')).db; } catch { return null; } })();
+  if (!ln) bad.push('缺 sound/_loudness.json（跑 npm run loudness）');
+  else for (const s of C.soundList()) if (fs.existsSync(path.join(ROOT, 'sound', s.id + '.wav')) && !(s.id in ln)) bad.push(`sound/_loudness.json 沒有 ${s.id}（換了音檔要跑 npm run loudness）`); }
+for (const c of wall) if (!OWN.has(c) && !fs.existsSync(path.join(ROOT, 'art', 'arena', C.clipFile(c)))) bad.push(`缺牆面圖 art/arena/${C.clipFile(c)}（跑 npm run art）`);
 for (const c of floor) if (!fs.existsSync(path.join(ROOT, 'art', 'floor', c + '.png'))) bad.push(`缺地板圖 art/floor/${c}.png`);
 // config
 for (const [n, t] of Object.entries(cfg.targets)) if (!/^\d+\.\d+\.\d+\.\d+$|^localhost$/.test(t.host) || !(t.port > 0)) bad.push(`config.targets.${n} 的 host／port 格式不對`);

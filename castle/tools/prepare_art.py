@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """把美術組的分層圖整理成 Arena 和模擬器用的圖層。
 
-來源：../美術素材/art/（從雲端下載的原檔，不改它）
-輸出：art/arena/<clip>.png   2048×2048，給 wall 的 Arena（檔名＝docs/Arena圖層表.md 裡的 clip 名稱）
+來源：../美術素材/art169/（雲端的 16:9 版原檔，不改它；沒有就用舊的正方形 ../美術素材/art/）
+輸出：art/arena/<clip>.png   1920×1080（16:9），給 wall 的 Arena（檔名＝docs/Arena圖層表.md 裡的 clip 名稱）
       art/floor/<clip>.png    2048×2048，給 floor 的 Arena（目前是我們做的佔位圖）
-      web/img/<clip>.webp    1024×1024，給網頁模擬器
+      web/img/<clip>.webp    1024×576，給網頁模擬器
+      轉場影片 art/arena/trans1.mp4、trans2.mp4 是 ffmpeg 從 ../美術素材/影片原檔/ 轉成 1080p 的（見 README）
 
 處理：地窖右牆＝左牆左右翻轉；鐘塔背景的洋紅窗戶去背（窗外景墊在下面）；
       鐘塔三個符號各做三種狀態（對＝金、錯＝紅、未揭曉＝暗）；禮拜堂的祭壇暖光＋地面反光合成一層。
@@ -14,14 +15,18 @@ import os, sys
 from PIL import Image, ImageEnhance, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(os.path.dirname(ROOT), '美術素材', 'art')
+SRC = os.path.join(os.path.dirname(ROOT), '美術素材', 'art169')
+if not os.path.isdir(SRC): SRC = os.path.join(os.path.dirname(ROOT), '美術素材', 'art')
 OUT_A = os.path.join(ROOT, 'art', 'arena')
 OUT_W = os.path.join(ROOT, 'web', 'img')
-N = 2048
+N = 2048                  # 地板（正方形）
+WS = (1920, 1080)         # 牆面（場館投影是 16:9）
+SQ = os.path.basename(SRC) == 'art'   # 舊的正方形原檔
+if SQ: WS = (N, N)
 
 def load(rel):
     im = Image.open(os.path.join(SRC, rel)).convert('RGBA')
-    return im if im.size == (N, N) else im.resize((N, N), Image.LANCZOS)
+    return im if im.size == WS else im.resize(WS, Image.LANCZOS)
 def flip(im): return im.transpose(Image.FLIP_LEFT_RIGHT)
 def over(*ims):
     out = ims[0].copy()
@@ -62,7 +67,7 @@ def build():
     wall, broken, bricks = o('cellar', '地窖-完整封磚'), o('cellar', '地窖-破牆'), o('cellar', '地窖-碎磚')
     c.update(wallL=wall, wallR=flip(wall), brokenL=broken, brokenR=flip(broken), bricksL=bricks, bricksR=flip(bricks))
     # 玻璃裂痕原檔幾乎全透明（平均不透明度 3/255），投影看不到：加粗、提亮、不透明度放大（大廳的線索）
-    cr = o('hall', '大廳-畫像玻璃裂痕'); a = cr.getchannel('A').point(lambda v: min(170, v * 5)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
+    cr = o('hall', '大廳-畫像玻璃裂痕'); a = cr.getchannel('A').point(lambda v: min(170, v * 5)).filter(ImageFilter.MaxFilter(3 if SQ else 5)).filter(ImageFilter.GaussianBlur(1.2))
     c['crack'] = Image.merge('RGBA', (*Image.new('RGB', cr.size, (205, 212, 196)).split(), a))
     c['chain'] = o('cellar', '地窖-斷鐵鏈'); c['scratch'] = o('cellar', '地窖-求救刮痕')
     c['chapel'] = load(P['chapel'] + '禮拜堂-背景.png')
@@ -83,11 +88,11 @@ def build():
 # ---------- 我們自己做的圖層（不是美術組的）：純色疊層、驚嚇閃光、地板佔位 ----------
 from PIL import ImageDraw, ImageChops, ImageEnhance, ImageFilter
 import random
-def solid(rgb, a=255): return Image.new('RGBA', (N, N), rgb + (a,))
+def solid(rgb, a=255, size=None): return Image.new('RGBA', size or (N, N), rgb + (a,))
 
 def own_wall():
-    return {'dimBlack': solid((0, 0, 0)), 'redTint': solid((106, 0, 16)), 'moonLight': solid((36, 64, 106)),
-            'brightTint': solid((255, 241, 204)), 'black': solid((0, 0, 0)), 'redFlash': solid((163, 0, 15))}
+    return {k: solid(rgb, size=WS) for k, rgb in {'dimBlack': (0, 0, 0), 'redTint': (106, 0, 16), 'moonLight': (36, 64, 106),
+            'brightTint': (255, 241, 204), 'black': (0, 0, 0), 'redFlash': (163, 0, 15)}.items()}
 
 def own_floor():
     """地板佔位：石板、只亮中央一條路（上方＝前方，接牆面）。美術組做了正式地板就換掉 floor.png。"""
@@ -155,7 +160,7 @@ def main():
     c.update(own_wall())
     for k, im in c.items():
         im.save(os.path.join(OUT_A, k + '.png'), optimize=True)
-        if k not in own_wall(): im.resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT_W, k + '.webp'), quality=82, method=4)
+        if k not in own_wall(): im.resize((1024, round(1024 * WS[1] / WS[0])), Image.LANCZOS).save(os.path.join(OUT_W, k + '.webp'), quality=82, method=4)
     out_f = os.path.join(ROOT, 'art', 'floor'); os.makedirs(out_f, exist_ok=True)
     fl = own_floor()
     for k, im in fl.items(): im.save(os.path.join(out_f, k + '.png'), optimize=True)

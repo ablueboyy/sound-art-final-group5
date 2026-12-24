@@ -1,6 +1,6 @@
 #N canvas 40 40 1100 760 12;
 #X text 20 10 午夜鬼堡 sound 電腦：收 interactive 送來的 OSC（UDP 9000），播音檔、做惡魔的破綻、合成鐘聲。;
-#X text 20 34 指令：/sound/play id az el gain loop tell｜/sound/stop id fade｜/sound/amb id｜/sound/bell good|bad|odd｜/sound/duck level ms｜/sound/rotate turns secs｜/sound/allstop;
+#X text 20 34 指令：/sound/play id az el gain loop tell｜/sound/stop id fade｜/sound/amb id gain｜/sound/bell good|bad|odd｜/sound/duck level ms｜/sound/rotate turns secs｜/sound/allstop;
 #X obj 900 70 loadbang;
 #X msg 900 100  \; pd dsp 1;
 #X obj 20 70 netreceive -u -b 9000;
@@ -34,9 +34,9 @@
 #X obj 700 230 route none;
 #X obj 760 260 t a b;
 #X msg 700 290 allstop;
-#X obj 760 290 list prepend play;
-#X obj 760 320 list append 0 0 0.35 1;
-#X obj 760 350 list trim;
+#X obj 760 320 list append 0.35;
+#X obj 760 350 list split 2;
+#X msg 760 370 play \$1 0 0 \$2 1;
 #X obj 700 390 castle-voice;
 #X obj 900 230 castle-bell~;
 #X msg 560 340 \$1 \$2;
@@ -134,8 +134,8 @@
 #X connect 32 0 34 0;
 #X connect 32 1 33 0;
 #X connect 33 1 34 0;
-#X connect 33 0 35 0;
 #X connect 34 0 38 0;
+#X connect 33 0 35 0;
 #X connect 35 0 36 0;
 #X connect 36 0 37 0;
 #X connect 37 0 38 0;

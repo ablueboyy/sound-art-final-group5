@@ -8,6 +8,7 @@
     "rehearse": "node server/main.js --speed 4",
     "test": "node tools/check.js && node tools/test_run.js right && node tools/test_run.js wrong && node tools/test_run.js none",
     "sounds": "node tools/py.js tools/make_sounds.py",
+    "loudness": "node tools/py.js tools/loudness.py",
     "docs": "node tools/make_docs.js",
     "pd": "node tools/py.js tools/make_pd.py",
     "art": "node tools/py.js tools/prepare_art.py",

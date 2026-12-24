@@ -21,7 +21,7 @@ const part = name => { const m = doc.split(/^## /m).find(s => s.startsWith(name)
 (async () => {
   fs.rmSync(DIST, { recursive: true, force: true }); fs.mkdirSync(DIST);
   // interactive
-  cp(ROOT, path.join(DIST, 'interactive', 'castle'), p => ['dist', 'logs', '.git', 'config.local.json', 'fonts', 'qr.png'].includes(path.basename(p)) || p.startsWith(path.join(ROOT, 'art')));
+  cp(ROOT, path.join(DIST, 'interactive', 'castle'), p => ['dist', 'logs', '.git', 'config.local.json', 'fonts', 'qr.png', 'mix.json'].includes(path.basename(p)) || p.startsWith(path.join(ROOT, 'art')));
   fs.writeFileSync(path.join(DIST, 'interactive', '這台要做什麼.md'), part('interactive'));
   // sound
   cp(path.join(ROOT, 'pd'), path.join(DIST, 'sound', 'castle', 'pd'));
