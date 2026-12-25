@@ -23,15 +23,18 @@ const dbLin = db => Math.pow(10, db / 20);
 function readJSON(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } }
 
 // 把一句話切成每行最多 n 個字（回傳每個字後面可能接著換行的陣列，打字效果照樣一個字一個字長出來）
+// 只有超過 n 個字的才拆；拆的時候平均分、優先斷在標點或全形空白後面，行首不會是標點
 function wrapLines(chars, n) {
   if (!n || chars.length <= n) return chars;
-  const out = chars.slice(), PUNCT = '，。、？！…；：」）', total = chars.length;
-  const lines = Math.ceil(total / n), per = Math.ceil(total / lines);   // 平均分，不要最後一行只剩一兩個字
+  const out = chars.slice(), total = chars.length, BREAK = '，。、？！…；：」）　', NOHEAD = '，。、？！…；：」）—';
   let start = 0;
   while (total - start > n) {
-    let cut = Math.min(start + per, total) - 1;
-    for (let k = cut; k > start + per / 2; k--) if (PUNCT.includes(chars[k])) { cut = k; break; }   // 附近有標點就在標點後斷
-    out[cut] = out[cut] + '\n'; start = cut + 1;
+    const per = Math.ceil((total - start) / Math.ceil((total - start) / n)), target = start + per - 1;
+    const lo = start + Math.ceil(per * 0.5) - 1, hi = Math.min(start + n - 1, total - 2);
+    let cut = -1;
+    for (let k = lo; k <= hi; k++) if (BREAK.includes(chars[k]) && !NOHEAD.includes(chars[k + 1]) && (cut < 0 || Math.abs(k - target) < Math.abs(cut - target))) cut = k;
+    if (cut < 0) { cut = Math.min(target, hi); while (cut > lo && NOHEAD.includes(chars[cut + 1])) cut--; }
+    out[cut] = chars[cut] === '　' ? '\n' : out[cut] + '\n'; start = cut + 1;
   }
   return out;
 }
@@ -126,7 +129,7 @@ class Bus {
     const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1, chars = [...line.text];
     if (!tpl || !this.cfg.targets.wall.enabled) return;
     const send = s => this._out('wall', tpl.replace('{L}', L), [['s', s]]);
-    const wrapped = wrapLines(chars, this.cfg.arena.wrap || 0);   // 預設不斷行（現場覺得不好看）；config arena.wrap 填數字才會每行最多 wrap 個字
+    const wrapped = wrapLines(chars, this.cfg.arena.wrap ?? 20);   // 一行最多 20 個字：超過的才平均拆成兩行（標點後優先）；Text Block 的 Size 調到 20 個字剛好滿版，就不會超出螢幕。config arena.wrap 可改，0＝不拆
     tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(wrapped.slice(0, i + 1).join('')), t * 1000)));
     this.subTimers.push(setTimeout(() => send(' '), (tt.dur + tt.hold) * 1000));
   }

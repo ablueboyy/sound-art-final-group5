@@ -64,7 +64,7 @@ const stamp = `> 由 \`npm run docs\` 從 show/content.js 產生，不要手改�
   const table = (layers) => layers.map((l, i) => `| ${i + 1} | ${l.name} | ${l.clips.map((c, j) => `${j + 1}. ${NAME[c] || c}（\`${c}\`）`).join('<br>')} |`).join('\n');
   let s = `# Arena 圖層表\n\n${stamp}\n\n`;
   s += `在 Arena 裡照這張表建 composition：**圖層編號由下往上**，每個圖層的格子（clip）從第 1 格開始放。程式送 \`connect\` 點亮某一格、送 \`clear\` 清空圖層。\n\n`;
-  s += `- 每個圖層裡的圖互斥（同一時間最多亮一格）。\n- 每一格的圖檔：牆面在 \`art/arena/<名稱>.png\`、地板在 \`art/floor/<名稱>.png\`（打包後是 zip 裡的 \`clips/\`），名稱就是表上括號裡的英文。\n- 都是 2048×2048 透明背景 PNG，混合模式用 Alpha，不透明度 100%。\n- 步驟見 [部署清單](部署清單.md)。\n- tone 圖層的不透明度由程式控制（變暗、變紅的程度）。\n\n`;
+  s += `- 每個圖層裡的圖互斥（同一時間最多亮一格）。\n- 每一格的圖檔：牆面在 \`art/arena/<名稱>.png\`、地板在 \`art/floor/<名稱>.png\`（打包後是 zip 裡的 \`clips/\`），名稱就是表上括號裡的英文。（影片例外：牆面 trans1／trans2／gateOpen／gateEnter 是 .mp4，地板 arrow_on／arrowL_on／arrowR_on 是 HAP Alpha .mov，透明背景、循環播放）\n- 都是 2048×2048 透明背景 PNG，混合模式用 Alpha，不透明度 100%。\n- 步驟見 [部署清單](部署清單.md)。\n- tone 圖層的不透明度由程式控制（變暗、變紅的程度）。\n\n`;
   s += `## wall（牆面）\n\n| 圖層 | 名稱 | 格子 |\n|---|---|---|\n${table(C.WALL_LAYERS)}\n\n`;
   s += `## floor（地板）\n\n| 圖層 | 名稱 | 格子 |\n|---|---|---|\n${table(C.FLOOR_LAYERS)}\n\n`;
   s += `- 地板的影子：圖放在正前方邊緣，程式旋轉整個 shadow 圖層，讓影子繞著觀眾移動（0° 前、90° 右）。\n- 箭頭三個圖層各自轉好方向（前、左、右），四格是同一個箭頭的四種顏色。\n`;

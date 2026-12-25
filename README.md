@@ -409,5 +409,11 @@ npm run pack       # 產生四台電腦各自的 zip（dist/）
 
 **音量**：每個聲音播放時會自動對齊響度（`sound/_loudness.json`，150 Hz 以下不算，因為場館小喇叭出不來）。換了音檔要跑 `npm run loudness`。現場再用操作台的「混音」拉桿調台詞／音效／底噪三類，調完會存在 `castle/mix.json`，重開也記得。
 
+**動畫**：開門推近（gateOpen）、走進門（gateEnter）、地板三個箭頭（HAP Alpha）由 `npm run motion` 產生（要 ffmpeg）。
+
+**謝幕**：結局後自動 5 秒收黑；操作台「◐ 收黑」隨時可按。
+
+**字幕寬度**：一行最多 20 個字，超過的平均拆兩行（`config.arena.wrap` 可改，0＝不拆）；Arena 的 Text Block Size 調到 20 個字滿版。
+
 **轉場影片**：走到地窖、禮拜堂時，牆上 bg 層播 `trans1.mp4`（15 秒）、`trans2.mp4`（5.4 秒）。原始 4K 檔在 `美術素材/影片原檔/`（沒進 git），用 ffmpeg 轉成 1080p：
 `ffmpeg -i 轉場1.mp4 -vf scale=1920:1080 -c:v libx264 -crf 20 -pix_fmt yuv420p -an trans1.mp4`

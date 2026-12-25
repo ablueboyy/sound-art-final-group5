@@ -35,7 +35,7 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
 <div style="display:grid;gap:14px;align-content:start">
  <div class="card">
   <h1>午夜鬼堡操作台</h1>
-  <div class="btns"><button class="go" data-c="start">▶ 開始演出</button><button data-c="skip">⏭ 跳到下一段</button><button data-c="reset">↺ 回到待機</button><button class="panic" data-c="panic">■ 緊急停止</button><button data-c="resume" id="resume" style="display:none" title="interactive 當掉重開後，從存檔的進度接到下一扇門">↪ 接續上次進度</button><button data-c="resync" title="Arena／PD 重開或晚開時，把目前的畫面和底噪重送一次">⟳ 重送狀態</button></div>
+  <div class="btns"><button class="go" data-c="start">▶ 開始演出</button><button data-c="skip">⏭ 跳到下一段</button><button data-c="reset">↺ 回到待機</button><button data-c="blackout" title="畫面和聲音 5 秒內慢慢淡到全黑（謝幕用；演出結束時也會自動收黑）">◐ 收黑</button><button class="panic" data-c="panic">■ 緊急停止</button><button data-c="resume" id="resume" style="display:none" title="interactive 當掉重開後，從存檔的進度接到下一扇門">↪ 接續上次進度</button><button data-c="resync" title="Arena／PD 重開或晚開時，把目前的畫面和底噪重送一次">⟳ 重送狀態</button></div>
   <div style="margin-top:12px" id="seg">待機中</div>
   <div id="bar"><i></i></div>
   <div class="kv"><span>段落時間</span><b id="segt">–</b><span>走過的房間</span><b id="order">–</b><span>響對</span><b id="right">–</b><span>這場的把戲／驚嚇</span><b id="plan">–</b><span>手機連線</span><b id="phones">0</b><span>sound（Pd）</span><b id="pdh">檢查中…</b><span>wall（Arena）</span><b id="ah-wall">檢查中…</b><span>floor（Arena）</span><b id="ah-floor">檢查中…</b></div>

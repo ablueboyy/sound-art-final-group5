@@ -5,7 +5,7 @@
 在 Arena 裡照這張表建 composition：**圖層編號由下往上**，每個圖層的格子（clip）從第 1 格開始放。程式送 `connect` 點亮某一格、送 `clear` 清空圖層。
 
 - 每個圖層裡的圖互斥（同一時間最多亮一格）。
-- 每一格的圖檔：牆面在 `art/arena/<名稱>.png`、地板在 `art/floor/<名稱>.png`（打包後是 zip 裡的 `clips/`），名稱就是表上括號裡的英文。
+- 每一格的圖檔：牆面在 `art/arena/<名稱>.png`、地板在 `art/floor/<名稱>.png`（打包後是 zip 裡的 `clips/`），名稱就是表上括號裡的英文。（影片例外：牆面 trans1／trans2／gateOpen／gateEnter 是 .mp4，地板 arrow_on／arrowL_on／arrowR_on 是 HAP Alpha .mov，透明背景、循環播放）
 - 都是 2048×2048 透明背景 PNG，混合模式用 Alpha，不透明度 100%。
 - 步驟見 [部署清單](部署清單.md)。
 - tone 圖層的不透明度由程式控制（變暗、變紅的程度）。
@@ -15,7 +15,7 @@
 | 圖層 | 名稱 | 格子 |
 |---|---|---|
 | 1 | sky | 1. 鐘塔窗外：夜空（鐘塔-原本背景）（`night`）<br>2. 鐘塔窗外：黎明（好結局）（`dawnSky`）<br>3. 鐘塔窗外：失火（壞結局）（`fireSky`） |
-| 2 | bg | 1. 背景：莊園外觀（`gate`）<br>2. 背景：大廳（`hall`）<br>3. 背景：地窖（`cellar`）<br>4. 背景：禮拜堂（`chapel`）<br>5. 背景：鐘塔（洋紅窗戶已去背）（`tower`）<br>6. trans1（`trans1`）<br>7. trans2（`trans2`） |
+| 2 | bg | 1. 背景：莊園外觀（`gate`）<br>2. 背景：大廳（`hall`）<br>3. 背景：地窖（`cellar`）<br>4. 背景：禮拜堂（`chapel`）<br>5. 背景：鐘塔（洋紅窗戶已去背）（`tower`）<br>6. trans1（`trans1`）<br>7. trans2（`trans2`）<br>8. gateOpen（`gateOpen`）<br>9. gateEnter（`gateEnter`） |
 | 3 | gateDoor | 1. 半開的大門（`gateDoor`） |
 | 4 | gateGlow | 1. 門縫的光（`gateGlow`） |
 | 5 | woman | 1. 女人畫像（哭泣）（`woman`）<br>2. 女人畫像（安息）（`womanRest`） |

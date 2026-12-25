@@ -152,6 +152,7 @@ wss.on('connection', ws => {
       else if (m.cmd === 'skip') engine.skip();
       else if (m.cmd === 'reset') engine.reset();
       else if (m.cmd === 'panic') engine.panic();
+      else if (m.cmd === 'blackout') engine.blackout();
       else if (m.cmd === 'force') engine.force(m.k);
       else if (m.cmd === 'speed') engine.setSpeed(+m.x || 1);
       else if (m.cmd === 'mix' && m.mix) { const v = bus.setMix(m.mix); hub.toControls({ k: 'mix', v }); hub.log(`混音：台詞 ${v.line} dB、音效 ${v.sfx} dB、底噪 ${v.amb} dB`, true); }

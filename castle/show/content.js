@@ -203,7 +203,7 @@ const TIME = {
 // 每個 clip 的圖檔是 art/arena/<clip>.png（tools/prepare_art.py 從美術原檔產生）。
 const WALL_LAYERS = [
   { name: 'sky',     clips: ['night', 'dawnSky', 'fireSky'] },     // 鐘塔窗外，墊在背景下面（背景的窗戶已去背）
-  { name: 'bg',      clips: ['gate', 'hall', 'cellar', 'chapel', 'tower', 'trans1', 'trans2'] },   // trans1／trans2 是轉場影片（mp4）
+  { name: 'bg',      clips: ['gate', 'hall', 'cellar', 'chapel', 'tower', 'trans1', 'trans2', 'gateOpen', 'gateEnter'] },   // 後四個是影片（mp4）：轉場、開門推近、走進門
   { name: 'gateDoor', clips: ['gateDoor'] },
   { name: 'gateGlow', clips: ['gateGlow'] },
   { name: 'woman',   clips: ['woman', 'womanRest'] },
@@ -266,6 +266,7 @@ function soundList() {
   return out;
 }
 
-const VIDEO = new Set(['trans1', 'trans2']);                 // 這些 clip 是影片
-const clipFile = c => c + (VIDEO.has(c) ? '.mp4' : '.png');
+// 這些 clip 是影片：牆面 H.264 mp4；地板箭頭是 HAP Alpha mov（透明背景、循環播放；tools/make_motion.py 產生）
+const VIDEO = { trans1: '.mp4', trans2: '.mp4', gateOpen: '.mp4', gateEnter: '.mp4', arrow_on: '.mov', arrowL_on: '.mov', arrowR_on: '.mov' };
+const clipFile = c => c + (VIDEO[c] || '.png');
 module.exports = { VIDEO, clipFile, LINES, SFX, ROOMS, ROOM_KEYS, FRAGS, TIME, WALL_LAYERS, FLOOR_LAYERS, soundList, typeTimes };

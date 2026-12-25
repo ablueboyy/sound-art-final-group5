@@ -57,6 +57,23 @@ class Engine {
     this._run(this.s.order.length >= 3 ? this._tower() : this._walk(C.ROOM_KEYS[this.s.order.length]));
   }
   skip() { if (this.seg) this._finish(); }
+  // 收黑：畫面和聲音在 secs 秒內一起淡到全黑、安靜（結局後自動做；謝幕時也可以從操作台按）
+  _fadeCues(secs = 5) {
+    const b = this.bus, n = 15, cues = [[0, () => { b.duck(0, secs * 1000); b.clearSubtitle(); }]];   // 手機不動（結局畫面留著）
+    for (let i = 1; i <= n; i++) cues.push([secs * i / n, () => {
+      const k = i / n;
+      b.wallSet({ bright: 0, red: 0, moon: 0, dim: k }); b.floorSet({ dim: k, ...(k >= .5 ? { tint: null, shadow: null, arrows: { f: null, l: null, r: null } } : {}) });
+    }]);
+    cues.push([secs + 0.1, () => { b.silence(); b.wallSet({ fx: 'black' }); b.floorSet({ fx: 'black' }); }]);
+    return cues;
+  }
+  _blackSeg(title, after) {
+    return { title, dur: Math.max(C.TIME.fin, 5.5), keepFx: true, cues: this._fadeCues(5), end: () => { this.s.phase = 'done'; if (after) after(); return null; } };
+  }
+  blackout() {              // 操作台「收黑」：不管演到哪，慢慢收到全黑（謝幕用）
+    this.bus.killTimers(); this.vote = null;
+    this._run(this._blackSeg('收黑（謝幕）'));
+  }
   panic() {
     this._clear(); this.bus.killTimers(); this.seg = null; this.vote = null; this.s.phase = 'stopped';
     this.bus.silence(); this.bus.wallSet({ fx: 'black' }); this.bus.floorSet({ fx: 'black' }); this.bus.phones({ t: 'idle' });
@@ -228,7 +245,7 @@ class Engine {
     let t = 0;
     at(1.5, () => { b.show({ bg: 'gate', els: [] }); b.wallSet({ dim: 0.3 }); });
     say('d_open_01', {}, () => b.floorSet({ shadow: 180 }));
-    at(1.5, () => { b.play('door_creak', { az: 0, gain: 0.6 }); b.show({ bg: 'gate', els: ['gateDoor', 'gateGlow'] }); });
+    at(1.5, () => { b.play('door_creak', { az: 0, gain: 0.6 }); b.show({ bg: 'gateOpen', els: [] }); });   // 影片：門打開、慢慢推近
     say('d_open_02', {}, () => b.floorSet({ shadow: 210 }));
     say('d_open_03', {}, () => b.floorSet({ shadow: 0 }));
     at(1.6, () => { b.play('slam', { az: 180, gain: 0.9 }); b.show({ bg: 'gate', els: [] }); b.shake(); b.phones({ t: 'candle', fx: 'tremble' }); });   // 背後大門關上
@@ -241,7 +258,8 @@ class Engine {
     say('d_open_08', {}, () => b.floorSet({ shadow: 180 }));
     at(0.5, () => { b.bell('bad'); tower(['bellCrack'], { red: 0.35 }); b.shake(); });
     at(3.5, () => { b.floorSet({ shadow: null }); this._scare('shriek'); });
-    say('d_open_09', {}, () => { b.show({ bg: 'gate', els: ['gateDoor', 'gateGlow'] }); b.floorSet({ arrows: { f: 'on' } }); });
+    say('d_open_09', {}, () => { b.show({ bg: 'gateEnter', els: [] }); b.floorSet({ arrows: { f: 'on' } }); });   // 影片：zoom 進門、光蓋滿、收黑
+    at(1.4, () => {});   // 讓走進門的動畫（3.4 秒）播完
     return { title: '屋主登場', dur: t + 1, cues, end: () => this._walk(C.ROOM_KEYS[0]) };
   }
 
@@ -390,7 +408,7 @@ class Engine {
     ];
     return {
       title: good ? `結局：逃出去（響對 ${n} 次）` : `結局：留下來（響對 ${n} 次）`, dur: good ? C.TIME.endGood : C.TIME.endBad, cues,
-      end: () => ({ title: '收尾：全黑', dur: C.TIME.fin, keepFx: true, cues: [[0, () => { b.silence(); b.wallSet({ fx: 'black' }); b.floorSet({ fx: 'black' }); }]], end: () => { this.s.phase = 'done'; this._forget(); return null; } }),
+      end: () => this._blackSeg('收尾：慢慢收黑', () => this._forget()),
     };
   }
 }
