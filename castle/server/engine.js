@@ -342,6 +342,20 @@ class Engine {
         if (key === 'cellar' && k === L) this._at(4.2, () => b.play('p_thanks', { az: R.opts[k].az }));
         b.phones({ t: 'candle', fx: k === L ? 'normal' : 'tremble' });
       }],
+      // 當下就知道對錯：用開場講過的鐘（好好響＝對、走調裂開＝錯），加上畫面和地板一起變
+      [76.5, () => {
+        const ok = (result ? result.k : 'A') === L;
+        if (ok) {
+          b.bell('good'); b.caption('遠處的鐘，好好地響了一聲。');
+          b.wallSet({ dim: 0, red: 0, bright: 1 }); b.floorSet({ tint: 'dawn', dim: 0 }); b.phones({ t: 'candle', fx: 'normal' });
+          this._at(3.5, () => { b.wallSet({ bright: 0 }); b.floorSet({ tint: R.tint }); });
+        } else {
+          b.bell('bad'); b.caption('鐘聲走調了……');
+          b.wallSet({ dim: 0, bright: 0, red: 0.45 }); b.floorSet({ fx: 'red' }); b.shake(); b.phones({ t: 'candle', fx: 'tremble' });
+          this._at(1.5, () => b.floorSet({ fx: null }));
+          this._at(3.5, () => b.wallSet({ red: 0 }));
+        }
+      }],
       [81, () => { const k = result ? result.k : 'A'; this._say(R.opts[k].comment, { az: R.az }); b.floorSet({ shadow: R.az }); }],
       [85, () => { b.play(R.rep, { az: R.az, gain: 0.7 }); b.floorSet({ shadow: null }); }],
     ];
