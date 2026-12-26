@@ -100,7 +100,7 @@ class Engine {
       canResume: !!(this.saved && this.saved.order && this.saved.order.length && this.s.phase !== 'running'),
     };
   }
-  setSpeed(x) { this.speed = x; this.bus.speed = x; this._status(); }
+  setSpeed(x) { this.speed = x; this.bus.speed = x; this.bus._sim({ k: 'speed', x }); this._status(); }
 
   // ---------- 段落執行 ----------
   _clear() { this.timers.forEach(clearTimeout); this.timers = []; }

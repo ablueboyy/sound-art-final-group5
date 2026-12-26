@@ -31,7 +31,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC"
 <button id="unlock">🔊 開啟聲音（戴耳機）</button>
 <div class="wrap">
  <div>
-  <div class="screen" id="wallBox"><svg id="wall" viewBox="0 0 1778 1000" role="img" aria-label="牆面"></svg><div id="sub" aria-live="polite"></div></div>
+  <div class="screen" id="wallBox"><video id="wallVid" muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none"></video><svg id="wall" style="position:relative" viewBox="0 0 1778 1000" role="img" aria-label="牆面"></svg><div id="sub" aria-live="polite"></div></div>
   <div class="cap">牆面（wall 電腦的 Arena，1.1:1；上方 1/3 是字幕區）　<a href="/control" target="_blank" style="color:var(--gold)">操作台 ↗</a></div>
  </div>
  <div style="display:grid;gap:12px;align-content:start">
@@ -53,6 +53,7 @@ function typeOut(el,m,name){subT.forEach(clearTimeout);subT=[];const ch=[...m.te
   m.at.forEach((t,i)=>subT.push(setTimeout(()=>{el.textContent=ch.slice(0,i+1).join('');if(name){const s=document.createElement('small');s.textContent=name;el.prepend(s)}},t*1000)));
   subT.push(setTimeout(()=>el.textContent='',(m.at[m.at.length-1]+0.3+m.hold)*1000))}
 // 牆面用美術組的圖（web/img/<clip>.webp，tools/prepare_art.py 產生）：1:1 的圖放在 1.1:1 畫面的中間
+const VID=new Set(['trans1','trans2','gateOpen','gateEnter']);let speedX=1;
 const IMG=c=>`/img/${c}.webp`,OWN=new Set(['qr','dimBlack','redTint','moonLight','brightTint','subtitle','black','redFlash']);
 const preload=[];
 function drawWall(){
@@ -67,7 +68,9 @@ function drawWall(){
       if(w.bright)s+=full('#fff1cc',.1);
       continue;
     }
-    const clip=layer.clips.find(c=>want.has(c));if(!clip||clip==='subtitle')continue;
+    const clip=layer.clips.find(c=>want.has(c));
+    if(layer.name==='bg'){const v=$('wallVid'),isV=clip&&VID.has(clip);if(isV&&v.dataset.c!==clip){v.dataset.c=clip;v.src='/clips/'+clip+'.mp4';v.playbackRate=Math.min(4,speedX);v.play().catch(()=>{})}if(!isV&&v.dataset.c){v.pause();v.removeAttribute('src');v.dataset.c='';v.load()}v.style.display=isV?'block':'none';if(isV)continue}
+    if(!clip||clip==='subtitle')continue;
     if(clip==='black'){s+=full('#000',1);continue}
     if(clip==='redFlash'){s+=full('#a3000f',1);continue}
     if(clip==='qr'){s+=`<rect x="779" y="70" width="220" height="220" rx="8" fill="#fff"/><image href="/api/qr.svg" x="789" y="80" width="200" height="200"/><text x="889" y="320" fill="#cfc6ab" font-size="22" text-anchor="middle" font-family="Noto Sans TC,sans-serif">掃描加入・調低亮度・關掉聲音</text>`;continue}
@@ -80,7 +83,9 @@ let floorState={arrows:{}};
 function drawFloor(){
   const f=floorState;
   // 地板只亮中央一條路，兩側漸黑（美術組的設定），讓路看起來從牆面延伸到觀眾腳下
-  $('floor').innerHTML=ART.floorSVG({tint:f.tint?ART.T[f.tint]:null,shadow:f.shadow,arrows:f.arrows||{},dark:f.fx==='black',red:f.fx==='red',dim:f.dim>0})
+  const A=f.arrows||{},still=Object.fromEntries(Object.entries(A).map(([k,v])=>[k,v==='on'?null:v]));   // 'on' 的箭頭用動畫（跟 Arena 一樣）
+  const anim=f.fx==='black'?'':['f','l','r'].filter(k=>A[k]==='on').map(k=>`<image href="/img/floor_${{f:'arrow',l:'arrowL',r:'arrowR'}[k]}_on.webp" width="600" height="600"/>`).join('');
+  $('floor').innerHTML=ART.floorSVG({tint:f.tint?ART.T[f.tint]:null,shadow:f.shadow,arrows:still,dark:f.fx==='black',red:f.fx==='red',dim:f.dim>0})+anim
     +'<defs><linearGradient id="path" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".92"/><stop offset=".33" stop-color="#000" stop-opacity="0"/><stop offset=".67" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".92"/></linearGradient></defs><rect width="600" height="600" fill="url(#path)" pointer-events="none"/>';
 }
 /* ---------- 聲音（模擬 PD）：HRTF 定位，耳機聽 ---------- */
@@ -123,7 +128,7 @@ function handle(m){
   else if(m.k==='sub')typeOut($('sub'),m,{devil:'',caller:'電話',woman:'女人',prisoner:'地窖裡的人',voice:'樓梯的聲音',whisper:'耳語'}[m.who]||'');
   else if(m.k==='phone')phone(m.msg);
 }
-function connect(){ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>ws.send(JSON.stringify({hello:'sim'}));ws.onmessage=e=>handle(JSON.parse(e.data));ws.onclose=()=>setTimeout(connect,1500)}
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>ws.send(JSON.stringify({hello:'sim'}));ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='speed'){speedX=+m.x||1;const v=$('wallVid');if(v.dataset.c)v.playbackRate=Math.min(4,speedX);return}handle(m)};ws.onclose=()=>setTimeout(connect,1500)}
 $('unlock').onclick=()=>{ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);$('unlock').remove()};
 fetch('/api/content').then(r=>r.json()).then(c=>{C=c;C.WALL_LAYERS.flatMap(l=>l.clips).filter(x=>!OWN.has(x)).forEach(x=>{const i=new Image();i.src=IMG(x);preload.push(i)});drawWall();drawFloor();connect()});   // 先把圖都載入，換畫面才不會閃
 }

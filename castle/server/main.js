@@ -103,6 +103,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': TYPES['.svg'] });
     return res.end(await QR.toString(phoneURL, { type: 'svg', margin: 1 }));
   }
+  // 模擬器播牆面影片：/clips/<名稱>.mp4 → art/arena/（只給 mp4）
+  const vm = /^\/clips\/([\w-]+\.mp4)$/.exec(url), vf = vm && path.join(ROOT, 'art', 'arena', vm[1]);
+  if (vf && fs.existsSync(vf)) {
+    const size = fs.statSync(vf).size, r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+    if (r) { const a = +r[1] || 0, z = r[2] ? +r[2] : size - 1; res.writeHead(206, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${size}`, 'content-length': z - a + 1 }); return fs.createReadStream(vf, { start: a, end: z }).pipe(res); }
+    res.writeHead(200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': size }); return fs.createReadStream(vf).pipe(res);
+  }
   let rel = ROUTES[url] || url.replace(/^\/+/, '');
   if (!/^(web|sound)\//.test(rel)) rel = 'web/' + rel;
   const file = path.normalize(path.join(ROOT, rel));
@@ -140,7 +147,7 @@ wss.on('connection', ws => {
       me = hub.add(ws, m.hello, m.id || 'c' + nextId++);
       if (m.hello === 'control') { hub._send(me, { k: 'mix', v: bus.mix }); hub._send(me, { k: 'status', s: engine.status() }); hub._send(me, healthMsg()); hub.logBuf.forEach(e => hub._send(me, e)); hub._count(); }
       if (m.hello === 'phone') hub.resendPhone(me, engine.myBallot(me.id));
-      if (m.hello === 'sim') { hub._send(me, { k: 'wall', state: bus.wall }); hub._send(me, { k: 'floor', state: bus.floor }); }
+      if (m.hello === 'sim') { hub._send(me, { k: 'speed', x: engine.speed || 1 }); hub._send(me, { k: 'wall', state: bus.wall }); hub._send(me, { k: 'floor', state: bus.floor }); }
       return;
     }
     if (!me) return;
