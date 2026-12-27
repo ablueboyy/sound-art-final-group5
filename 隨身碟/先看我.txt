@@ -1,0 +1,14 @@
+﻿午夜鬼堡 小黑盒測試 隨身碟（12/27 更新，步驟看「現場步驟.txt」）
+
+interactive.zip  → interactive（Windows）解壓到桌面
+sound.zip        → sound（Mac）解壓到桌面（castle 資料夾整個留著，pd 和 sound 不要拆開）
+wall.zip         → 投牆面的 Arena 電腦（101）
+floor.zip        → 投地板的 Arena 電腦（102）
+
+config.json      → 已經全部填好：拷到 interactive 的 castle 資料夾蓋掉原本那份，不用再改
+                   sound＝.103、wall＝.101 走 OSC 7007、floor＝.102 走 HTTP
+                   手機網址程式自己抓（interactive 的 IP 每次開機會變也沒關係）
+                   操作台不用密碼（網址 http://localhost:8080/control）
+
+安裝檔/          → 上次裝過就不用（Node.js 給 interactive、Pd 給 sound）
+舊版（可刪）/    → 上次的檔案，現場不要用
