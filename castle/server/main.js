@@ -101,6 +101,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': TYPES['.json'] });
     return res.end(JSON.stringify(edits));
   }
+  if (url === '/qr.png') {                // 牆面用的 QR 圖（用這台現在的 IP）：wall 電腦用瀏覽器打開這個網址存下來，蓋掉 clips\qr.png
+    res.writeHead(200, { 'content-type': 'image/png', 'content-disposition': 'attachment; filename="qr.png"', 'cache-control': 'no-store' });
+    return res.end(await QR.toBuffer(phoneURL, { width: 600, margin: 2 }));
+  }
   if (url === '/api/qr.svg') {
     res.writeHead(200, { 'content-type': TYPES['.svg'] });
     return res.end(await QR.toString(phoneURL, { type: 'svg', margin: 1 }));

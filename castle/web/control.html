@@ -45,7 +45,7 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
  <div class="card" id="vote"><h2>投票</h2><p style="color:var(--mute);margin:0">目前沒有投票</p></div>
  <div class="card">
   <h2>觀眾手機入口</h2>
-  <div class="row"><img id="qr" src="/api/qr.svg" alt="手機入口 QR code"><div><div id="url" style="font-size:18px"></div><p style="color:var(--mute);margin:4px 0 0">把這個 QR code 放進牆面入場畫面（BG 城堡大門的空白處）。</p><p style="color:var(--mute);margin:4px 0 0;font-size:13px">這台電腦的位址：<span id="addrs"></span><br>網址不對（例如選到 VPN）就在 config.json 填 phoneURL。</p></div></div>
+  <div class="row"><img id="qr" src="/api/qr.svg" alt="手機入口 QR code"><div><div id="url" style="font-size:18px"></div><p style="color:var(--mute);margin:4px 0 0"><b>牆上的 QR code 要用這台現在的 IP 重做</b>（IP 每次開機會變）：在 <b>wall 電腦</b>用瀏覽器打開 <a id="qrdl" href="/qr.png" style="color:var(--gold)">這台的網址/qr.png</a> → 存檔，蓋掉 wall 的 <code>clips\qr.png</code>，再按一鍵建圖層（或在 Arena 把 qr.png 重新拖進 qr 那格）。用手機掃一下牆上的確認打得開。</p><p style="color:var(--mute);margin:4px 0 0;font-size:13px">這台電腦的位址：<span id="addrs"></span><br>網址不對（例如選到 VPN）就在 config.json 填 phoneURL。</p></div></div>
  </div>
  <div class="card">
   <h2>OSC 輸出（關掉的只會出現在 log 和模擬器）</h2>
@@ -149,7 +149,7 @@ function connect(){
   ws.onclose=()=>{$('seg').textContent='與 interactive 程式斷線，重新連線中…';setTimeout(connect,1500)};
 }
 $('arun').onclick=()=>arena(false);$('adry').onclick=()=>arena(true);$('aw').onchange=()=>$('adir').value=localStorage.getItem('adir-'+$('aw').value)||'';$('adir').value=localStorage.getItem('adir-wall')||'';
-fetch('/api/content').then(r=>r.json()).then(c=>{C=c;SPK=c.speakers||[];$('url').textContent=c.phoneURL;$('addrs').textContent=(c.addresses||[]).join('、')||'沒有網路';const k=new URLSearchParams(location.search).get('key');if(k)$('spklink').href='/speakers?key='+encodeURIComponent(k);
+fetch('/api/content').then(r=>r.json()).then(c=>{C=c;SPK=c.speakers||[];$('url').textContent=c.phoneURL;$('qrdl').textContent=c.phoneURL.replace(/\/?$/,'/')+'qr.png';$('qrdl').href='/qr.png';$('addrs').textContent=(c.addresses||[]).join('、')||'沒有網路';const k=new URLSearchParams(location.search).get('key');if(k)$('spklink').href='/speakers?key='+encodeURIComponent(k);
   $('tid').innerHTML=[...Object.keys(c.LINES).map(k=>`<option value="${k}">${k}　${c.LINES[k].text}</option>`),...Object.keys(c.SFX).map(k=>`<option value="${k}">${k}　${c.SFX[k].desc}</option>`)].join('');
   $('targets').innerHTML=Object.entries(c.cfg.targets).map(([k,t])=>`<label><input type="checkbox" data-t="${k}" ${t.enabled?'checked':''}> ${k}（${t.host}:${t.port}）</label>`).join('');
   $('targets').querySelectorAll('[data-t]').forEach(x=>x.onchange=()=>send({cmd:'target',name:x.dataset.t,on:x.checked}));
