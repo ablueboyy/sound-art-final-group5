@@ -127,7 +127,11 @@ class Bus {
     this.hub.toPhones({ t: 'sub', ...msg }, true);
     this._subClear();
     const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1, chars = [...line.text];
-    if (!tpl || !this.cfg.targets.wall.enabled) return;
+    if (!tpl) { this.hub.log('!! 字幕沒送：config 的 arena.text 是空的', false); return; }
+    const w = this.cfg.targets.wall;
+    // 打字效果每個字都送一次，不逐字寫 Log；每句寫一行（送到哪、走 OSC 還是 HTTP）
+    this.hub.log(`wall 字幕 ${tpl.replace('{L}', L)}「${line.text}」${w.enabled ? `→ ${w.via === 'http' ? 'HTTP' : 'OSC'} ${w.host}:${w.via === 'http' ? (w.httpPort || 8080) : w.port}` : '（wall 沒開，沒送）'}`, w.enabled);
+    if (!w.enabled) return;
     const send = s => this._out('wall', tpl.replace('{L}', L), [['s', s]]);
     const wrapped = wrapLines(chars, this.cfg.arena.wrap ?? 20);   // 一行最多 20 個字：超過的才平均拆成兩行（標點後優先）；Text Block 的 Size 調到 20 個字剛好滿版，就不會超出螢幕。config arena.wrap 可改，0＝不拆
     tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(wrapped.slice(0, i + 1).join('')), t * 1000)));
