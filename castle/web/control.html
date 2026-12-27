@@ -39,6 +39,7 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
   <div style="margin-top:12px" id="seg">待機中</div>
   <div id="bar"><i></i></div>
   <div class="kv"><span>段落時間</span><b id="segt">–</b><span>走過的房間</span><b id="order">–</b><span>響對</span><b id="right">–</b><span>這場的把戲／驚嚇</span><b id="plan">–</b><span>手機連線</span><b id="phones">0</b><span>sound（Pd）</span><b id="pdh">檢查中…</b><span>wall（Arena）</span><b id="ah-wall">檢查中…</b><span>floor（Arena）</span><b id="ah-floor">檢查中…</b></div>
+  <div id="spkbox" style="margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><svg id="spkmap" viewBox="0 0 280 280" style="width:260px;height:260px;flex:none" role="img" aria-label="喇叭位置圖"></svg><div style="font-size:13px;color:var(--mute);max-width:300px">喇叭位置圖（從上往下看，上方＝牆面）。外圈是牆上的喇叭、內圈是頭頂的喇叭，位置照 pd/speakers.txt。<br><br><b id="spkmode">估算</b><br><span id="spkhint"></span></div></div>
   <div id="levbox" style="margin-top:10px"><div style="color:var(--mute);font-size:13px">Pd 每個聲道送出的音量（即時；亮＝有聲音）　<button id="levclr" style="font-size:12px;padding:2px 8px">清除累計</button></div><div id="lev"></div><div id="levsum" style="font-size:13px;margin-top:4px;color:var(--mute)">還沒收到 Pd 的音量回報（Pd 要用新版 castle.pd）</div></div>
  </div>
  <div class="card" id="vote"><h2>投票</h2><p style="color:var(--mute);margin:0">目前沒有投票</p></div>
@@ -75,6 +76,37 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
 const $=id=>document.getElementById(id);
 let ws,C;
 const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+/* ---------- 喇叭位置圖：有 Pd 回報就用實際音量，沒有就照送出的指令估算（跟 Pd 同一套：±50° 內 cos² 遞減；頭頂的聲音給頭頂那圈） ---------- */
+let SPK=[],levReal=[],pdLive=0,snd=[],ambS=null;
+const angd=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
+function spkTrack(m){
+  if(!m.line||!m.line.startsWith('pd /sound/')||(m.t&&Date.now()-m.t>3000))return;
+  const a=m.line.split(/\s+/).slice(1),cmd=a[0],now=Date.now();
+  if(cmd==='/sound/play'){const id=a[1],az=+a[2]||0,el=+a[3]||0,g=+a[4]||1,loop=+a[5];const d=(C&&C.DUR&&C.DUR[id])||2;snd.push({id,az,el,g,t0:now,t1:now+(loop?36e5:d*1000)})}
+  else if(cmd==='/sound/stop')snd.forEach(x=>{if(x.id===a[1])x.t1=Math.min(x.t1,now)});
+  else if(cmd==='/sound/amb')ambS=a[1]==='none'?null:{az:0,el:0,g:+a[2]||0.35};
+  else if(cmd==='/sound/bell')snd.push({id:'bell',az:0,el:1,g:1,t0:now,t1:now+2500});
+  else if(cmd==='/sound/allstop'){snd=[];ambS=null}
+}
+function spkDraw(){
+  const svg=$('spkmap');if(!svg)return;const now=Date.now(),live=now-pdLive<2000,hasTop=SPK.some(s=>s.el>=30);
+  snd=snd.filter(x=>now<x.t1+600);
+  const val=s=>{
+    if(live){const db=levReal[s.ch-1]||0;return Math.max(0,Math.min(1,(db-40)/40))}
+    let v=0;for(const x of [...snd,...(ambS?[{...ambS,t0:0,t1:now+1,amb:1}]:[])]){
+      const fade=now<x.t1?1:1-(now-x.t1)/600;const top=x.el>0;
+      let w=top?(hasTop?(s.el>=30?1:0):1):(s.el>=30&&SPK.some(q=>q.el<30)?0:(angd(s.az,x.az)<50?Math.cos(angd(s.az,x.az)*Math.PI/100)**2:0));
+      v+=w*Math.min(1,x.g*1.6)*fade*(x.amb?0.45:1)}
+    return Math.min(1,v)};
+  let h='<circle cx="140" cy="140" r="118" fill="none" stroke="#333645"/><circle cx="140" cy="140" r="52" fill="none" stroke="#2a2c38" stroke-dasharray="3 4"/><text x="140" y="14" text-anchor="middle" font-size="11" fill="#a7a08c">▲ 牆面（前方）</text><text x="140" y="144" text-anchor="middle" font-size="11" fill="#6b6a73">觀眾</text>';
+  for(const s of SPK){const r=s.el>=30?52:118,a=s.az*Math.PI/180,x=140+r*Math.sin(a),y=140-r*Math.cos(a),v=val(s);
+    h+=`<g><title>聲道 ${s.ch}・方位 ${s.az}°${s.el>=30?'・頭頂':''}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(6+v*3).toFixed(1)}" fill="rgb(${Math.round(40+215*v)},${Math.round(42+168*v)},${Math.round(55+60*v)})" stroke="${v>.05?'#ffd27a':'#4a4c5a'}" stroke-width="1"/><text x="${x.toFixed(1)}" y="${(y+2.5).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="${v>.5?'#1a1a1a':'#9a99a5'}">${s.ch}</text></g>`}
+  if(!SPK.length)h+='<text x="140" y="170" text-anchor="middle" font-size="12" fill="#c55">讀不到 pd/speakers.txt</text>';
+  svg.innerHTML=h;
+  $('spkmode').textContent=live?'● Pd 實際送出的音量':'○ 估算（沒收到 Pd 的音量回報）';$('spkmode').style.color=live?'var(--ok)':'var(--gold)';
+  $('spkhint').textContent=live?'亮＝那顆喇叭現在有聲音。':'照 interactive 送給 Pd 的方位估算，排練時看聲音往哪裡跑；實際有沒有響要接上 Pd 才知道。'+(snd.length?`　現在 ${snd.length} 個聲音`:'');
+}
+setInterval(spkDraw,100);
 const arena=dry=>{const dir=$('adir').value.trim();if(!dir){$('adir').focus();return}localStorage.setItem('adir-'+$('aw').value,dir);send({cmd:'arenasetup',which:$('aw').value,dir,dry})};
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='start'&&running){if(window.confirm('演出進行中，確定要重新開始？'))send({cmd:'start',force:true});return}send({cmd:c})});
 let running=false;
@@ -109,15 +141,15 @@ function connect(){
   ws=new WebSocket('ws://'+location.host+'/ws');
   ws.onopen=()=>{$('log').innerHTML='';ws.send(JSON.stringify({hello:'control',key:new URLSearchParams(location.search).get('key')||''}))};
   const levEl=$('lev'),levWas=new Set();let levCells=[];
-  function lev(v){if(levCells.length!==v.length){levEl.innerHTML=v.map((_,i)=>`<i>${i+1}</i>`).join('');levCells=[...levEl.children]}
+  function lev(v){levReal=v;pdLive=Date.now();if(levCells.length!==v.length){levEl.innerHTML=v.map((_,i)=>`<i>${i+1}</i>`).join('');levCells=[...levEl.children]}
    const now=[];v.forEach((d,i)=>{const c=levCells[i],a=Math.max(0,Math.min(1,(d-40)/50));if(d>40){now.push(i+1);levWas.add(i+1)}c.className=(d>40?'on':'')+(levWas.has(i+1)?' was':'');c.style.background=d>40?`hsl(${120-a*120} 70% ${35+a*20}%)`:''});
    $('levsum').textContent=`現在有聲音：${now.length?now.join('、'):'（無）'}　｜　清除後出過聲的聲道（金框）共 ${levWas.size} 個`+(levWas.size&&levWas.size<6?'　← 很少：如果 Pd 這裡有亮但喇叭沒響，檢查 Pd 的 Audio Settings 輸出聲道數要 64':'')}
   $('levclr').onclick=()=>{levWas.clear()};
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log')log(m);else if(m.k==='lev')lev(m.v);else if(m.k==='mix')showMix(m.v);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log'){log(m);spkTrack(m)}else if(m.k==='lev')lev(m.v);else if(m.k==='mix')showMix(m.v);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
   ws.onclose=()=>{$('seg').textContent='與 interactive 程式斷線，重新連線中…';setTimeout(connect,1500)};
 }
 $('arun').onclick=()=>arena(false);$('adry').onclick=()=>arena(true);$('aw').onchange=()=>$('adir').value=localStorage.getItem('adir-'+$('aw').value)||'';$('adir').value=localStorage.getItem('adir-wall')||'';
-fetch('/api/content').then(r=>r.json()).then(c=>{C=c;$('url').textContent=c.phoneURL;$('addrs').textContent=(c.addresses||[]).join('、')||'沒有網路';const k=new URLSearchParams(location.search).get('key');if(k)$('spklink').href='/speakers?key='+encodeURIComponent(k);
+fetch('/api/content').then(r=>r.json()).then(c=>{C=c;SPK=c.speakers||[];$('url').textContent=c.phoneURL;$('addrs').textContent=(c.addresses||[]).join('、')||'沒有網路';const k=new URLSearchParams(location.search).get('key');if(k)$('spklink').href='/speakers?key='+encodeURIComponent(k);
   $('tid').innerHTML=[...Object.keys(c.LINES).map(k=>`<option value="${k}">${k}　${c.LINES[k].text}</option>`),...Object.keys(c.SFX).map(k=>`<option value="${k}">${k}　${c.SFX[k].desc}</option>`)].join('');
   $('targets').innerHTML=Object.entries(c.cfg.targets).map(([k,t])=>`<label><input type="checkbox" data-t="${k}" ${t.enabled?'checked':''}> ${k}（${t.host}:${t.port}）</label>`).join('');
   $('targets').querySelectorAll('[data-t]').forEach(x=>x.onchange=()=>send({cmd:'target',name:x.dataset.t,on:x.checked}));
