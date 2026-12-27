@@ -32,7 +32,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC"
 <div class="wrap">
  <div>
   <div class="screen" id="wallBox"><video id="wallVid" muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none"></video><svg id="wall" style="position:relative" viewBox="0 0 1778 1000" role="img" aria-label="牆面"></svg><div id="sub" aria-live="polite"></div></div>
-  <div class="cap">牆面（wall 電腦的 Arena，1.1:1；上方 1/3 是字幕區）　<a href="/control" target="_blank" style="color:var(--gold)">操作台 ↗</a></div>
+  <div class="cap">牆面（wall 電腦的 Arena，16:9；上方是字幕區）　<a href="/control" target="_blank" style="color:var(--gold)">操作台 ↗</a></div>
  </div>
  <div style="display:grid;gap:12px;align-content:start">
   <div><div class="screen"><div id="floorWrap"><svg id="floor" viewBox="0 0 600 600" role="img" aria-label="地板"></svg></div></div><div class="cap">地板（floor 電腦的 Arena），上方＝前方</div></div>
@@ -81,12 +81,18 @@ function drawWall(){
 }
 let floorState={arrows:{}};
 function drawFloor(){
-  const f=floorState;
-  // 地板只亮中央一條路，兩側漸黑（美術組的設定），讓路看起來從牆面延伸到觀眾腳下
-  const A=f.arrows||{},still=Object.fromEntries(Object.entries(A).map(([k,v])=>[k,v==='on'?null:v]));   // 'on' 的箭頭用動畫（跟 Arena 一樣）
-  const anim=f.fx==='black'?'':['f','l','r'].filter(k=>A[k]==='on').map(k=>`<image href="/img/floor_${{f:'arrow',l:'arrowL',r:'arrowR'}[k]}_on.webp" width="600" height="600"/>`).join('');
-  $('floor').innerHTML=ART.floorSVG({tint:f.tint?ART.T[f.tint]:null,shadow:f.shadow,arrows:still,dark:f.fx==='black',red:f.fx==='red',dim:f.dim>0})+anim
-    +'<defs><linearGradient id="path" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".92"/><stop offset=".33" stop-color="#000" stop-opacity="0"/><stop offset=".67" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".92"/></linearGradient></defs><rect width="600" height="600" fill="url(#path)" pointer-events="none"/>';
+  // 跟 Arena 一樣：用 art/floor 的圖，照 FLOOR_LAYERS 的順序疊（bus.js 的 _floorArena 同一套規則）
+  const f=floorState,A=f.arrows||{},dark=f.fx==='black',want={floor:dark?null:'floor'};
+  if(f.tint)want.tint='tint_'+f.tint;
+  if(f.shadow!=null&&!dark)want.shadow='shadow_'+(Math.round((((f.shadow%360)+360)%360)/45)%8)*45;
+  for(const [k,L,P] of [['f','arrowF','arrow_'],['l','arrowL','arrowL_'],['r','arrowR','arrowR_']])if(A[k]&&!dark)want[L]=P+A[k];
+  if(f.fx)want.fx=f.fx;
+  let s='<rect width="600" height="600" fill="#000"/>';
+  for(const layer of C.FLOOR_LAYERS){const clip=want[layer.name];if(!clip||!layer.clips.includes(clip))continue;
+    const op=layer.name==='floor'&&f.dim?1-f.dim:1;
+    s+=`<image href="/img/floor_${clip}.webp" width="600" height="600" opacity="${op}"/>`}
+  s+='<circle cx="300" cy="300" r="78" fill="none" stroke="#ebe3cb" stroke-opacity=".22" stroke-dasharray="5 7"/><text x="300" y="306" text-anchor="middle" font-size="16" fill="#ebe3cb" fill-opacity=".4" font-family="Noto Sans TC">觀眾</text><text x="300" y="22" text-anchor="middle" font-size="14" fill="#a7a08c" fill-opacity=".8" font-family="Noto Sans TC">▲ 牆面（前方）</text>';
+  $('floor').innerHTML=s;
 }
 /* ---------- 聲音（模擬 PD）：HRTF 定位，耳機聽 ---------- */
 let ac,master,buffers={},amb=null,voices=[],rot=0,rotAnim=null;
@@ -130,7 +136,7 @@ function handle(m){
 }
 function connect(){ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>ws.send(JSON.stringify({hello:'sim'}));ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='speed'){speedX=+m.x||1;const v=$('wallVid');if(v.dataset.c)v.playbackRate=Math.min(4,speedX);return}handle(m)};ws.onclose=()=>setTimeout(connect,1500)}
 $('unlock').onclick=()=>{ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);$('unlock').remove()};
-fetch('/api/content').then(r=>r.json()).then(c=>{C=c;C.WALL_LAYERS.flatMap(l=>l.clips).filter(x=>!OWN.has(x)).forEach(x=>{const i=new Image();i.src=IMG(x);preload.push(i)});drawWall();drawFloor();connect()});   // 先把圖都載入，換畫面才不會閃
+fetch('/api/content').then(r=>r.json()).then(c=>{C=c;C.WALL_LAYERS.flatMap(l=>l.clips).filter(x=>!OWN.has(x)).forEach(x=>{const i=new Image();i.src=IMG(x);preload.push(i)});C.FLOOR_LAYERS.flatMap(l=>l.clips).forEach(x=>{const i=new Image();i.src=`/img/floor_${x}.webp`;preload.push(i)});drawWall();drawFloor();connect()});   // 先把圖都載入，換畫面才不會閃
 }
 </script>
 </body>

@@ -80,7 +80,7 @@ const server = http.createServer(async (req, res) => {
   let url; try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end('bad url'); }
   if (url === '/api/content') {
     res.writeHead(200, { 'content-type': TYPES['.json'] });
-    return res.end(JSON.stringify({ LINES: C.LINES, SFX: C.SFX, ROOMS: C.ROOMS, ROOM_KEYS: C.ROOM_KEYS, FRAGS: C.FRAGS, TIME: C.TIME, DUR: Object.fromEntries(Object.entries(C.LINES).map(([k, l]) => [k, C.typeTimes(l.text, l.who).dur])), WALL_LAYERS: C.WALL_LAYERS, phoneURL, addresses: net.addresses().map(a => `${a.address}（${a.name}）`), speakers: readSpeakers(), cfg: { targets: cfg.targets, soundVia: cfg.soundVia } }));
+    return res.end(JSON.stringify({ LINES: C.LINES, SFX: C.SFX, ROOMS: C.ROOMS, ROOM_KEYS: C.ROOM_KEYS, FRAGS: C.FRAGS, TIME: C.TIME, DUR: Object.fromEntries(Object.entries(C.LINES).map(([k, l]) => [k, C.typeTimes(l.text, l.who).dur])), WALL_LAYERS: C.WALL_LAYERS, FLOOR_LAYERS: C.FLOOR_LAYERS, phoneURL, addresses: net.addresses().map(a => `${a.address}（${a.name}）`), speakers: readSpeakers(), cfg: { targets: cfg.targets, soundVia: cfg.soundVia } }));
   }
   // 劇本聽讀頁（/script）的修改：先存在 show/劇本修改.json，之後再由人（或 Claude）改進 content.js
   if (url === '/api/edits') {

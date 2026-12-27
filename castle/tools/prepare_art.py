@@ -52,6 +52,10 @@ def tint(im, rgb, amount, glow=False, alpha=1.0):
         out = over(halo, out)
     return out
 
+ANIM_FLOOR = {'arrow_on', 'arrowL_on', 'arrowR_on'}   # 這三個在模擬器用動畫 webp（tools/make_motion.py 做）
+def floor_webp(k, im):                               # 模擬器的地板：web/img/floor_<clip>.webp（600×600）
+    if k not in ANIM_FLOOR: im.resize((600, 600), Image.LANCZOS).save(os.path.join(OUT_W, 'floor_' + k + '.webp'), quality=80, method=4)
+
 P = {'gate': '01-莊園外觀/', 'hall': '02-大廳/', 'cellar': '03-地窖/', 'chapel': '04-禮拜堂/', 'tower': '05-鐘塔/'}
 def o(scene, name): return load(P[scene] + '物件/' + name + '.png')
 
@@ -163,7 +167,9 @@ def main():
         if k not in own_wall(): im.resize((1024, round(1024 * WS[1] / WS[0])), Image.LANCZOS).save(os.path.join(OUT_W, k + '.webp'), quality=82, method=4)
     out_f = os.path.join(ROOT, 'art', 'floor'); os.makedirs(out_f, exist_ok=True)
     fl = own_floor()
-    for k, im in fl.items(): im.save(os.path.join(out_f, k + '.png'), optimize=True)
+    for k, im in fl.items():
+        im.save(os.path.join(out_f, k + '.png'), optimize=True)
+        floor_webp(k, im)
     print(f'完成：牆面 {len(c)} 個（art/arena/）、地板 {len(fl)} 個（art/floor/）')
 
 if __name__ == '__main__':
