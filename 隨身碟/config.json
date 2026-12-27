@@ -59,7 +59,7 @@
   },
   "replyPort": 9001,
   "_note_replyPort": "Pd 回報「我有在聽」用的 UDP port（interactive 這台收）。操作台會顯示 sound 有沒有回應",
-  "phoneURL": "http://192.168.2.93:8080/",
+  "phoneURL": "http://192.168.2.110:8080/",
   "_note_phoneURL": "留空＝自動偵測。有多張網卡時填完整網址，例如 http://192.168.1.10:8080/",
   "controlKey": "",
   "_note_controlKey": "留空＝不檢查。現場建議填一個密碼，操作台網址改成 /control?key=密碼，觀眾就算連同一個網路也按不到開始／停止"
