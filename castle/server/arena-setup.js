@@ -106,7 +106,11 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
           const sp = (await req('GET', `/composition/layers/${L}/clips/${Cn}`)).video?.sourceparams || {};
           const key = Object.keys(sp).find(k => /^(text|lines)$/i.test(k));
           if (!key) throw new Error('找不到 Text Block 的 Text');
-          await setClipParam(`/composition/layers/${L}/clips/${Cn}`, key, sp[key], ' ');
+          try { await setClipParam(`/composition/layers/${L}/clips/${Cn}`, key, sp[key], ' '); }
+          catch (e) {   // Arena 7.16：HTTP 改不了 Text Block 的字，但字幕本來就走 OSC：按「重送狀態」就會用 OSC 清掉
+            if (t.via !== 'osc') throw e;
+            res.manual.push(`第 ${L} 層字幕：預設文字（Resolume）這版 Arena 用 HTTP 清不掉，建完按操作台「⟳ 重送狀態」就會用 OSC 清掉`);
+          }
         });
         continue;
       }
