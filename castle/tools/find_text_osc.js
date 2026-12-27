@@ -12,6 +12,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sock = dgram.createSocket('udp4');
 const CANDIDATES = [
   cfg.arena.text,
+  '/composition/layers/{L}/clips/1/video/effects/textblock/effect/text/params/lines',   // 小黑盒 7.16：Text Block 是效果
   '/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text/params/lines',
   '/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text',
   '/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text/params/text',   // 7.16 的參數叫 Text（7.29 叫 lines）
@@ -30,7 +31,8 @@ async function readText() {
   try {
     const r = await fetch(clip, { signal: AbortSignal.timeout(4000) });
     const j = await r.json();
-    return j?.video?.sourceparams?.Text?.value ?? j?.video?.sourceparams?.Lines?.value;
+    const fx = (j?.video?.effects || []).find(e => /text/i.test(e.name || e.display_name || ''));
+    return j?.video?.sourceparams?.Text?.value ?? j?.video?.sourceparams?.Lines?.value ?? fx?.params?.Text?.value ?? fx?.params?.Lines?.value;
   } catch (e) { return undefined; }
 }
 
