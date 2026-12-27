@@ -54,8 +54,20 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
       if (again !== undefined && String(again) !== String(v)) throw new Error(`${key} 送出去了但 Arena 沒改（現在是 ${JSON.stringify(again)}）`);
     }
   };
+  let stuck = false;   // 開檔等不到回應：Arena 多半被一個對話框擋住（或路徑不對），後面的不要再一個一個空等
   const step = async (what, fn) => {
-    try { await fn(); res.ok++; } catch (e) { res.fail.push(`${what}：${e.message}`); log(`✕ ${what}：${e.message}`); }
+    if (stuck) return;
+    try { await fn(); res.ok++; } catch (e) {
+      res.fail.push(`${what}：${e.message}`); log(`✕ ${what}：${e.message}`);
+      if (/秒沒回應/.test(e.message) && /\/open/.test(e.message)) {
+        stuck = true;
+        log('!! 停在這裡：Arena 開這個檔一直沒回。請看 Arena 那台的螢幕：');
+        log('   1. 有沒有跳出視窗（找不到檔案、存檔提醒、更新通知…）→ 關掉它');
+        log('   2. 路徑要是「Arena 那台電腦」上 clips 資料夾的路徑（在那台的檔案總管網址列複製），不是 interactive 的');
+        log('   3. 在 Arena 手動把 clips 裡的一張圖拖進任一格，看會不會卡住');
+        log('   處理完再按一次「建立」（已經建好的層會跳過，接著做）');
+      }
+    }
   };
 
   log(`== Arena 一鍵建圖層：${which}（${t.host}:${t.httpPort || 8080}），圖檔在 ${dir}`);
