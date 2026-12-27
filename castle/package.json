@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server/main.js",
     "rehearse": "node server/main.js --speed 4",
-    "test": "node tools/check.js && node tools/test_run.js right && node tools/test_run.js wrong && node tools/test_run.js none",
+    "test": "node tools/check.js && node tools/check_subs.js 6 && node tools/test_run.js right && node tools/test_run.js wrong && node tools/test_run.js none",
     "sounds": "node tools/py.js tools/make_sounds.py",
     "loudness": "node tools/py.js tools/loudness.py",
     "motion": "node tools/py.js tools/make_motion.py",

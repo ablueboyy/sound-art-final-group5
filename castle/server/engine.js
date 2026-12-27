@@ -16,6 +16,7 @@ const STATE_FILE = path.join(__dirname, '..', 'logs', 'state.json');
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => a.slice().sort(() => Math.random() - 0.5);
 const SCARES = ['bang', 'rush', 'whisper', 'slams'];
+const HOLD = 1.8;                          // 字幕打完之後至少停留幾秒，才換下一句（tools/check_subs.js 檢查整場）
 const TELL = false;                       // 回音＋叮的破綻（見 _say）：不用了
 const HAUNTS = ['steps_behind', 'scream_far', 'breath'];
 
@@ -212,6 +213,8 @@ class Engine {
   }
   _arrowKey(az) { return az === 0 ? 'f' : az === 270 ? 'l' : 'r'; }
   _cap(id) { this.bus.caption(C.LINES[id].text); }
+  // 一句台詞到下一句至少要隔多久：字打完＋停留 HOLD 秒（音檔比較長就等音檔）
+  _gap(id) { const l = C.LINES[id]; return Math.max(C.typeTimes(l.text, l.who).dur + HOLD, l.who === 'caption' ? 0 : this.bus._dur(id) + 0.3); }
   _len(id) { const l = C.LINES[id]; return Math.max(C.typeTimes(l.text, l.who).dur, l.who === 'caption' ? 0 : this.bus._dur(id)); }   // 一句台詞要幾秒（字幕的打字時間和音檔取長的）
 
   // ---------- 開場短片：多年前的火、鐘、「全員撤離」，今晚的電話（之後可換成真的影片，聲音照這個時間） ----------
@@ -230,9 +233,9 @@ class Engine {
     // 電話掛斷後全黑、安靜一陣子（時間過去了），才到莊園門口
     let t = 32 + this._len('c_call1') + 3.5;
     cues.push([t, () => { b.show({ bg: 'gate', els: [] }); b.wallSet({ fx: null, dim: 0.5 }); b.floorSet({ fx: null, dim: 0.6 }); b.ambience('amb_gate'); this._cap('f_07'); }]);
-    t += this._len('f_07') + 1;
+    t += this._gap('f_07');
     cues.push([t, () => { b.play('phone_static', { az: 180, gain: 0.5 }); this._say('c_call2'); }]);
-    t += this._len('c_call2') + 2;
+    t += this._gap('c_call2') + 0.5;
     return { title: '開場短片', dur: Math.max(C.TIME.film, t), cues, end: () => this._intro() };
   }
 
@@ -241,7 +244,7 @@ class Engine {
     const b = this.bus;
     const tower = (extra = [], tone = {}) => b.show({ bg: 'tower', els: ['night', 'bell', ...extra, 'symD0', 'symD1', 'symD2'], ...tone });
     // 照台詞長度一句接一句排（改台詞不用手動調時間）
-    const cues = [], at = (dt, fn) => { cues.push([t, fn]); t += dt; }, say = (id, o, fx) => at(this._len(id) + 0.6, () => { this._say(id, o); if (fx) fx(); });
+    const cues = [], at = (dt, fn) => { cues.push([t, fn]); t += dt; }, say = (id, o, fx) => at(this._gap(id), () => { this._say(id, o); if (fx) fx(); });
     let t = 0;
     at(1.5, () => { b.show({ bg: 'gate', els: [] }); b.wallSet({ dim: 0.3 }); });
     say('d_open_01', {}, () => b.floorSet({ shadow: 180 }));
@@ -302,6 +305,11 @@ class Engine {
     const optList = ['A', 'B'].map(k => ({ k, label: R.opts[k].label }));
     const p1 = shuffle(['A', 'B']), p2 = shuffle(['A', 'B']), p3 = shuffle(['A', 'B']);
     let result = null;
+    // 開頭四句照長度一句接一句（字打完＋停 HOLD 秒）；原本的時間表是 4／8／13／18／19，台詞變長就往後延 D 秒，後面整段跟著延
+    const first = last ? 'd_last_room' : prev ? prev.from : null;
+    const tIntro = Math.max(8, first ? 4 + this._gap(first) : 0), tQ = Math.max(13, tIntro + this._gap(R.intro));
+    const tHush = Math.max(18, tQ + this._gap(R.q)), tTrick = Math.max(19, tHush + this._gap('d_hush'));
+    const D = tTrick - 19;
     const cues = [
       [0, () => {
         if (R.trans) b.show(R.wall.main); else b.wallSet({ fx: 'black' });   // 從轉場影片接過來就不黑一下
@@ -314,38 +322,38 @@ class Engine {
         else if (prev) this._say(prev.from, { az: R.az });
         b.floorSet({ shadow: R.az });
       }],
-      [8, () => this._say(R.intro, { az: R.az })],
-      [13, () => { this._say(R.q, { az: R.az }); this._showOpts(R.ask, optList); }],
-      [18, () => { this._say('d_hush'); b.floorSet({ shadow: null }); }],
-      [19, () => { if (hasTrick) this._trick(R); else this._scare(this.s.scares[i], R.amb); }],
-      [25, () => optSound(p1[0])],
-      [29.5, () => optSound(p1[1])],
-      [34, () => { if (prevRight === true && prev.help) b.play(prev.help); }],
-      [37.5, () => optSound(p2[0], { tell: 1, tremble: 1 })],
-      [42.5, () => optSound(p2[1], { tell: 1, tremble: 1 })],
-      [50, () => { this._say('d_discuss', { az: R.az }); b.floorSet({ shadow: R.az }); this._openVote('room', R.ask, optList, 20); }],   // 線索不發到手機（改用畫面：大廳裂痕、地窖地上的刮痕）
-      [47.5, () => b.play(R.ev, { az: (R.az + 40 + Math.random() * 280) % 360, gain: 0.5 })],
-      [54, () => b.floorSet({ shadow: null })],
-      [64, () => optSound(p3[0], { gain: 0.4, tell: 1, tremble: 1, quiet: 1 })],
-      [67, () => optSound(p3[1], { gain: 0.4, tell: 1, tremble: 1, quiet: 1 })],
-      [70, () => {
+      [tIntro, () => this._say(R.intro, { az: R.az })],
+      [tQ, () => { this._say(R.q, { az: R.az }); this._showOpts(R.ask, optList); }],
+      [tHush, () => { this._say('d_hush'); b.floorSet({ shadow: null }); }],
+      [tTrick, () => { if (hasTrick) this._trick(R); else this._scare(this.s.scares[i], R.amb); }],
+      [25 + D, () => optSound(p1[0])],
+      [29.5 + D, () => optSound(p1[1])],
+      [34 + D, () => { if (prevRight === true && prev.help) b.play(prev.help); }],
+      [37.5 + D, () => optSound(p2[0], { tell: 1, tremble: 1 })],
+      [42.5 + D, () => optSound(p2[1], { tell: 1, tremble: 1 })],
+      [50 + D, () => { this._say('d_discuss', { az: R.az }); b.floorSet({ shadow: R.az }); this._openVote('room', R.ask, optList, 20); }],   // 線索不發到手機（改用畫面：大廳裂痕、地窖地上的刮痕）
+      [47.5 + D, () => b.play(R.ev, { az: (R.az + 40 + Math.random() * 280) % 360, gain: 0.5 })],
+      [54 + D, () => b.floorSet({ shadow: null })],
+      [64 + D, () => optSound(p3[0], { gain: 0.4, tell: 1, tremble: 1, quiet: 1 })],
+      [67 + D, () => optSound(p3[1], { gain: 0.4, tell: 1, tremble: 1, quiet: 1 })],
+      [70 + D, () => {
         result = this._closeVote() || { k: pick(['A', 'B']), how: 'none' };
         if (result.how === 'none') this._say('d_novote', { az: R.az }); else if (result.how === 'tie') this._say('d_tie', { az: R.az });
       }],
-      [71, () => { b.play('pendulum', { el: 1 }); b.wallSet({ dim: 0.2 }); }],
-      [72.3, () => { b.play('pendulum', { el: 1 }); b.wallSet({ dim: 0.4 }); }],
-      [73.6, () => { b.play('pendulum', { el: 1 }); b.wallSet({ dim: 0.6 }); }],
-      [74, () => {
+      [71 + D, () => { b.play('pendulum', { el: 1 }); b.wallSet({ dim: 0.2 }); }],
+      [72.3 + D, () => { b.play('pendulum', { el: 1 }); b.wallSet({ dim: 0.4 }); }],
+      [73.6 + D, () => { b.play('pendulum', { el: 1 }); b.wallSet({ dim: 0.6 }); }],
+      [74 + D, () => {
         const k = result ? result.k : 'A', o = R.opts[k];
         b.show(R.wall[k]); b.play(o.res, { az: o.az });
         if (key === 'cellar' && k === L) this._at(4.2, () => b.play('p_thanks', { az: R.opts[k].az }));
         b.phones({ t: 'candle', fx: k === L ? 'normal' : 'tremble' });
       }],
       // 當下就知道對錯：用開場講過的鐘（好好響＝對、走調裂開＝錯），加上畫面和地板一起變
-      [76.5, () => {
+      [76.5 + D, () => {
         const ok = (result ? result.k : 'A') === L;
         if (ok) {
-          b.bell('good'); b.caption('遠處的鐘，好好地響了一聲。');
+          b.bell('good'); if (!(key === 'cellar')) b.caption('遠處的鐘，好好地響了一聲。');   // 地窖選對時囚犯會說謝謝，字幕留給她
           b.wallSet({ dim: 0, red: 0, bright: 1 }); b.floorSet({ tint: 'dawn', dim: 0 }); b.phones({ t: 'candle', fx: 'normal' });
           this._at(3.5, () => { b.wallSet({ bright: 0 }); b.floorSet({ tint: R.tint }); });
         } else {
@@ -355,12 +363,12 @@ class Engine {
           this._at(3.5, () => b.wallSet({ red: 0 }));
         }
       }],
-      [81, () => { const k = result ? result.k : 'A'; this._say(R.opts[k].comment, { az: R.az }); b.floorSet({ shadow: R.az }); }],
-      [85, () => { b.play(R.rep, { az: R.az, gain: 0.7 }); b.floorSet({ shadow: null }); }],
+      [81 + D, () => { const k = result ? result.k : 'A'; this._say(R.opts[k].comment, { az: R.az }); b.floorSet({ shadow: R.az }); }],
+      [85 + D, () => { b.play(R.rep, { az: R.az, gain: 0.7 }); b.floorSet({ shadow: null }); }],
     ];
-    this._haunt(cues, 55 + Math.random() * 5);
+    this._haunt(cues, 55 + D + Math.random() * 5);
     return {
-      title: `第 ${i + 1} 間：${R.name}`, dur: C.TIME.room, cues, room: key,
+      title: `第 ${i + 1} 間：${R.name}`, dur: C.TIME.room + D, cues, room: key,
       end: () => {
         if (!result) result = this._closeVote() || { k: pick(['A', 'B']), how: 'none' };
         this.s.order.push(key); this.s.picks.push(result.k); this.s.right.push(result.k === L);
@@ -382,10 +390,10 @@ class Engine {
     this.noTell = false;
     const sym = s.order.map(() => null);
     const symEls = () => C.ROOM_KEYS.map(k => { const j = s.order.indexOf(k); const d = C.ROOMS[k].sym; return sym[j] == null ? 'symD' + d : (sym[j] ? 'symG' : 'symR') + d; });
-    const cues = [], at = (dt, fn) => { cues.push([t, fn]); t += dt; }, say = (id, fx) => at(this._len(id) + 0.8, () => { this._say(id); if (fx) fx(); });
+    const cues = [], at = (dt, fn) => { cues.push([t, fn]); t += dt; }, say = (id, fx) => at(this._gap(id), () => { this._say(id); if (fx) fx(); });
     let t = 0;
     at(1.5, () => { b.ambience('amb_tower'); b.play('stairs', { az: 180 }); b.wallSet({ fx: 'black' }); b.floorSet({ tint: 'tower', shadow: null, dim: 0.5, arrows: { f: null, l: null, r: null } }); b.phones({ t: 'bells', list: [null, null, null] }); });
-    if (wrongs >= 1) at(2.5, () => this._scare(this.s.scares[3], 'amb_tower'));
+    if (wrongs >= 1) at(4.5, () => this._scare(this.s.scares[3], 'amb_tower'));   // 驚嚇裡也有字幕，留時間給它
     say('d_tower_01', () => { b.show({ bg: 'tower', els: ['night', 'bell', ...symEls()] }); b.wallSet({ fx: null }); });
     say('d_tower_02');
     at(0.8, () => {});
