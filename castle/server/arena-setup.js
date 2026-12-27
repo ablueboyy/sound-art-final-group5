@@ -28,8 +28,16 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
   const res = { ok: 0, fail: [], manual: [] };
   const req = async (method, path, body, type = 'application/json') => {
     if (dry) { log(`（不送出）${method} ${path}${body !== undefined ? '  ' + (typeof body === 'string' ? body : JSON.stringify(body)) : ''}`); return null; }
-    const r = await fetch(base + path, { method, signal: AbortSignal.timeout(8000), headers: body !== undefined ? { 'Content-Type': type } : undefined,
+    // 開檔（尤其影片）Arena 要讀完才回：等久一點；其他請求 10 秒
+    const ms = /\/open$/.test(path) ? 60000 : 10000;
+    let r;
+    try {
+      r = await fetch(base + path, { method, signal: AbortSignal.timeout(ms), headers: body !== undefined ? { 'Content-Type': type } : undefined,
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+    } catch (e) {
+      if (e.name === 'TimeoutError') throw new Error(`${method} ${path} 等了 ${ms / 1000} 秒沒回應（Arena 還在載入檔案，或連不到 ${t.host}:${t.httpPort || 8080}）`);
+      throw new Error(`${method} ${path} 連不到（${e.cause?.code || e.message}）：檢查 wall 的 Arena → Preferences → Webserver 有勾、防火牆`);
+    }
     if (!r.ok) throw new Error(`${method} ${path} → ${r.status} ${(await r.text()).slice(0, 120)}`);
     const txt = await r.text(); return txt ? JSON.parse(txt) : null;
   };
