@@ -46,8 +46,8 @@ const LINES = {
   d_trick_black: { who: 'devil', text: '燈又跳了。等我一下。', az: 180, near: 1 },
   d_trick_clock: { who: 'devil', text: '這個鐘我修過很多次了，它就是不聽。', el: 1 },
   // 大廳
-  d_hall_intro: { who: 'devil', text: '大廳。這兩幅畫，我最喜歡了。我現在就躲在其中一幅裡面。', note: '像介紹收藏品；【草稿】線索還沒定' },
-  d_hall_q:     { who: 'devil', text: '猜猜看，我在哪一幅？', note: '【草稿】' },
+  d_hall_intro: { who: 'devil', text: '大廳。這兩幅畫，我最喜歡了。其中一幅裡，關著那天晚上沒逃出去的人。', note: '像介紹收藏品；另一幅是屋主自己（男人的笑臉）' },
+  d_hall_q:     { who: 'devil', text: '另一幅……是我。你們要放誰出來？', note: '選對＝女人（被關的人）；跟地窖「哪邊後面真的有人」同一個邏輯' },
   d_hall_A:     { who: 'devil', text: '她一直在哭，從那天晚上開始。跟她說話幹嘛？', note: '不屑' },
   d_hall_B:     { who: 'devil', text: '選我啊。謝謝。', note: '滿意，帶笑' },
   w_help:       { who: 'woman', text: '是他在發出求救信號嗎……', az: 0, near: 1, note: '耳語，從大廳的方向（上一間選對才有）' },
@@ -65,7 +65,7 @@ const LINES = {
   d_chapel_lit:   { who: 'devil', text: '這麼亮，它看得到啊。' },
   // 鐘樓與結局
   d_tower_01:     { who: 'devil', text: '到了。那天晚上，大家就站在你們現在站的地方。', el: 1 },
-  d_tower_02:     { who: 'devil', text: '一間一間來。有鐘聲就是答對了。', el: 1 },
+  d_tower_02:     { who: 'devil', text: '一間一間來。有鐘聲就是答對了；聽到尖叫……就是錯了。', el: 1 },
   d_end_good:     { who: 'devil', text: '天亮了。門開了，自己走吧。', el: 1 },
   d_end_count0:   { who: 'devil', text: '一次都沒答對？', el: 1 },
   d_end_count1:   { who: 'devil', text: '只答對一次阿。', el: 1 },
@@ -129,8 +129,8 @@ const ROOMS = {
   hall: {
     name: '大廳', az: 0, sym: 1, tint: 'hall',
     amb: 'amb_hall', rep: 'rep_hall', ev: 'ev_hall', from: 'd_from_hall', help: 'w_help',
-    intro: 'd_hall_intro', q: 'd_hall_q', ask: '屋主躲在哪一幅畫裡？',
-    why: '屋主躲在女人的畫裡（大家會先懷疑男人）。線索：只有她那幅畫的玻璃裂開了。',
+    intro: 'd_hall_intro', q: 'd_hall_q', ask: '要放哪一幅畫裡的人出來？',
+    why: '女人的畫裡關著那天晚上沒逃出去的人，男人那幅是屋主自己。線索：只有她那幅畫的玻璃裂開了。',
     light: 'A',              // 選女人＝找到屋主（畫面 A：女人的畫恢復平靜）
     frag: '',                // 線索待定（空的就不發）
     opts: {

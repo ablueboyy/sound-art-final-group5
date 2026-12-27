@@ -31,8 +31,8 @@ d_from_cellar 09ad5d3165dbb924
 d_from_hall e34de0cf6764d4b9
 d_hall_A 323637af75b9aa56
 d_hall_B f6e313181ede8181
-d_hall_intro d531dde83752da85
-d_hall_q 0164dd233668124b
+d_hall_intro 44be7f835dc6368b
+d_hall_q f8881696fee3a773
 d_hush 05a1754c188825f0
 d_last_room 72c2200296990b27
 d_laugh 09f6b07eb5de6a7a
@@ -48,7 +48,7 @@ d_open_08 8d6cae2f9f354dad
 d_open_09 6b156a3f12793561
 d_tie 634acbe5faf7a3bb
 d_tower_01 6f1cebafb3df8a65
-d_tower_02 3309753593805c48
+d_tower_02 80552f453b0e472a
 d_trick_black 96d1b720a7a3da75
 d_trick_clock f3f36cb617352711
 dawn 4f438f979c943c97

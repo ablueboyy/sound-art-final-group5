@@ -405,6 +405,14 @@ def main():
     def is_placeholder(i):
         f = os.path.join(OUT, i + '.wav')
         return i in ph and os.path.exists(f) and sha(f) == ph[i]
+    # --only id1,id2：只重做這幾個（例如改了台詞文字，打字聲要跟著變長變短）；正式錄音照樣不碰
+    only = next((a.split('=', 1)[1] if '=' in a else sys.argv[sys.argv.index(a) + 1] for a in sys.argv[1:] if a.startswith('--only')), None)
+    if only:
+        only = set(only.split(','))
+        bad = only - {s['id'] for s in lst}
+        if bad: raise SystemExit('沒有這些聲音：' + '、'.join(sorted(bad)))
+        if not sfx_v2 and any(s['type'] != 'line' for s in lst if s['id'] in only): raise SystemExit('音效要第二版（scipy）才能重做；台詞的打字聲不用')
+        lst = [s for s in lst if s['id'] in only]
     made = 0; real = []
     for s in lst:
         p = os.path.join(OUT, s['id'] + '.wav')
@@ -423,6 +431,7 @@ def main():
             if y is None: y = gen(s['kind'])
         write(p, y); ph[s['id']] = sha(p); made += 1
         open(marker, 'w', encoding='utf-8', newline='\n').write(''.join(f'{k} {v}\n' for k, v in sorted(ph.items())))   # 每做一個就記一次，中途當掉也不會把佔位檔當成正式錄音
+    if only: return print(f'重做 {made} 個：' + '、'.join(sorted(only)))
     ids = {x['id'] for x in lst}
     for old in sorted(set(ph) - ids):                  # 內容裡拿掉的佔位檔一起刪掉（正式錄音不刪）
         if is_placeholder(old): os.remove(os.path.join(OUT, old + '.wav')); print('刪除不再使用的佔位檔', old)

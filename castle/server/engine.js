@@ -39,7 +39,7 @@ class Engine {
     const b = this.bus;
     b.silence(); b.duck(1, 50); b.ambience('amb_gate'); b.clearSubtitle();
     b.show({ bg: 'gate', els: ['qr'] }); b.wallSet({ fx: null });
-    b.floorSet({ tint: null, shadow: null, arrows: { f: 'on', l: null, r: null }, fx: null, dim: 0.5 });
+    b.floorSet({ tint: null, shadow: null, arrows: { f: null, l: null, r: null }, fx: null, dim: 0.5 });   // 箭頭只在走路的時候出現
     b.phones({ t: 'idle' });
     this._status();
   }
@@ -258,7 +258,7 @@ class Engine {
     say('d_open_08', {}, () => b.floorSet({ shadow: 180 }));
     at(0.5, () => { b.bell('bad'); tower(['bellCrack'], { red: 0.35 }); b.shake(); });
     at(3.5, () => { b.floorSet({ shadow: null }); this._scare('shriek'); });
-    say('d_open_09', {}, () => { b.show({ bg: 'gateEnter', els: [] }); b.floorSet({ arrows: { f: 'on' } }); });   // 影片：zoom 進門、光蓋滿、收黑
+    say('d_open_09', {}, () => { b.show({ bg: 'gateEnter', els: [] }); });   // 影片：zoom 進門、光蓋滿、收黑
     at(1.4, () => {});   // 讓走進門的動畫（3.4 秒）播完
     return { title: '屋主登場', dur: t + 1, cues, end: () => this._walk(C.ROOM_KEYS[0]) };
   }
@@ -306,10 +306,9 @@ class Engine {
       [0, () => {
         if (R.trans) b.show(R.wall.main); else b.wallSet({ fx: 'black' });   // 從轉場影片接過來就不黑一下
         b.ambience(R.amb); b.play('door_creak', { az: R.az, gain: 0.6 }); b.play(R.rep, { az: R.az, gain: 0.8 });
-        b.floorSet({ tint: R.tint, shadow: null, dim: 0, arrows: { f: null, l: null, r: null, [this._arrowKey(R.az)]: 'on' } });
+        b.floorSet({ tint: R.tint, shadow: null, dim: 0, arrows: { f: null, l: null, r: null } });   // 走到了：箭頭收掉
       }],
       [0.8, () => { b.show(R.wall.main); b.wallSet({ fx: null }); }],
-      [2.5, () => b.floorSet({ arrows: { f: null, l: null, r: null } })],
       [4, () => {
         if (last) { this._say('d_last_room', { az: R.az }); this.noTell = true; }   // 這句還帶破綻，之後就沒了
         else if (prev) this._say(prev.from, { az: R.az });
@@ -350,7 +349,7 @@ class Engine {
           b.wallSet({ dim: 0, red: 0, bright: 1 }); b.floorSet({ tint: 'dawn', dim: 0 }); b.phones({ t: 'candle', fx: 'normal' });
           this._at(3.5, () => { b.wallSet({ bright: 0 }); b.floorSet({ tint: R.tint }); });
         } else {
-          b.bell('bad'); b.caption('鐘聲走調了……');
+          b.play('shriek', { az: R.az, gain: 0.9 }); b.caption('鐘沒有響……只有一聲尖叫。');
           b.wallSet({ dim: 0, bright: 0, red: 0.45 }); b.floorSet({ fx: 'red' }); b.shake(); b.phones({ t: 'candle', fx: 'tremble' });
           this._at(1.5, () => b.floorSet({ fx: null }));
           this._at(3.5, () => b.wallSet({ red: 0 }));
@@ -383,23 +382,25 @@ class Engine {
     this.noTell = false;
     const sym = s.order.map(() => null);
     const symEls = () => C.ROOM_KEYS.map(k => { const j = s.order.indexOf(k); const d = C.ROOMS[k].sym; return sym[j] == null ? 'symD' + d : (sym[j] ? 'symG' : 'symR') + d; });
-    const cues = [
-      [0, () => { b.ambience('amb_tower'); b.play('stairs', { az: 180 }); b.wallSet({ fx: 'black' }); b.floorSet({ tint: 'tower', shadow: null, dim: 0.5, arrows: { f: null, l: null, r: null } }); b.phones({ t: 'bells', list: [null, null, null] }); }],
-      [1.5, () => { if (wrongs >= 1) this._scare(this.s.scares[3], 'amb_tower'); }],
-      [3.5, () => { this._say('d_tower_01'); b.show({ bg: 'tower', els: ['night', 'bell', ...symEls()] }); b.wallSet({ fx: null }); }],
-      [6.5, () => this._say('d_tower_02')],
-    ];
-    s.order.forEach((k, j) => {           // 一間一間：先打出房間名，再敲一下鐘（好好響＝對，裂開＝錯），沒有其他聲音
-      const R = C.ROOMS[k], t = 11 + j * 6;
-      cues.push([t, () => b.caption(`第 ${'一二三'[j]} 間・${R.name}`)]);
-      cues.push([t + 1.5, () => {
-        sym[j] = s.right[j]; b.bell(s.right[j] ? 'good' : 'bad');
+    const cues = [], at = (dt, fn) => { cues.push([t, fn]); t += dt; }, say = (id, fx) => at(this._len(id) + 0.8, () => { this._say(id); if (fx) fx(); });
+    let t = 0;
+    at(1.5, () => { b.ambience('amb_tower'); b.play('stairs', { az: 180 }); b.wallSet({ fx: 'black' }); b.floorSet({ tint: 'tower', shadow: null, dim: 0.5, arrows: { f: null, l: null, r: null } }); b.phones({ t: 'bells', list: [null, null, null] }); });
+    if (wrongs >= 1) at(2.5, () => this._scare(this.s.scares[3], 'amb_tower'));
+    say('d_tower_01', () => { b.show({ bg: 'tower', els: ['night', 'bell', ...symEls()] }); b.wallSet({ fx: null }); });
+    say('d_tower_02');
+    at(0.8, () => {});
+    s.order.forEach((k, j) => {           // 一間一間：先打出房間名，等字打完再揭曉（對＝鐘好好響、錯＝尖叫＋紅閃），每間之間留一點時間
+      const R = C.ROOMS[k], cap = `第 ${'一二三'[j]} 間・${R.name}`;
+      at(C.typeTimes(cap, 'caption').dur + 1.2, () => b.caption(cap));
+      at(4.5, () => {
+        sym[j] = s.right[j];
         b.show({ bg: 'tower', els: ['night', 'bell', ...symEls(), ...(s.right[j] ? [] : ['bellCrack'])] });
-        b.floorSet({ arrows: { [this._arrowKey(R.az)]: s.right[j] ? 'gold' : 'red' } });
+        if (s.right[j]) b.bell('good');
+        else { b.play('shriek', { az: R.az, gain: 1 }); b.wallSet({ red: 0.45 }); b.shake(); this._at(2.5, () => b.wallSet({ red: 0 })); }
         b.phones({ t: 'bells', list: s.order.map((_, x) => sym[x] ?? null) });
-      }]);
+      });
     });
-    return { title: '鐘樓', dur: C.TIME.tower, cues, end: () => this._ending() };
+    return { title: '鐘樓', dur: Math.max(C.TIME.tower, t + 0.5), cues, end: () => this._ending() };
   }
 
   // ---------- 結局 ----------
