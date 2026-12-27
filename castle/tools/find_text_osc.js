@@ -14,6 +14,10 @@ const CANDIDATES = [
   cfg.arena.text,
   '/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text/params/lines',
   '/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text',
+  '/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text/params/text',   // 7.16 的參數叫 Text（7.29 叫 lines）
+  '/composition/layers/{L}/clips/1/video/source/blocktextgenerator/params/text',
+  '/composition/layers/{L}/clips/1/video/source/textblock/text/params/text',
+  '/composition/layers/{L}/clips/1/video/source/textblock/params/text',
   '/composition/layers/{L}/clips/1/video/source/textblock/text/params/lines',
   '/composition/layers/{L}/clips/1/video/source/textblock/text',
   '/composition/layers/{L}/clips/1/video/source/textgenerator/text/params/lines',
