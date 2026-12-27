@@ -34,7 +34,9 @@ hub.engine = engine;
 // 開機顯示待機畫面（大門＋QR code）；如果有當掉前的進度，就先不動，等操作台按「接續」或「回到待機」
 if (!engine.saved) engine.reset();
 
-const ip = net.bestIP();
+// 手機網址用哪個 IP：優先找跟 sound／wall／floor 同網段的那張網卡（場館電腦可能有好幾張），找不到才用第一張
+const peer = Object.values(cfg.targets).find(t => t.enabled && t.host && !/^(127\.|localhost)/.test(t.host));
+const ip = peer ? net.sameNet(peer.host) : net.bestIP();
 // 自動偵測會優先選區域網路（192.168.x、10.x）；還是選錯時在 config.json 填 phoneURL
 const phoneURL = process.env.PHONE_URL || cfg.phoneURL || `http://${ip}:${cfg.http.port}/`;
 
