@@ -53,7 +53,14 @@ async function readText() {
   }
   console.log('');
   if (found) {
-    sock.send(osc.encode(found.replace('{L}', L), [['s', ' ']]), t.port, t.host);   // 清掉測試字
+    // 留一句測試字幕 15 秒：分清楚是「字有改到但牆上看不到」（Arena 顯示設定）還是演出程式沒送
+    const addr = found.replace('{L}', L);
+    sock.send(osc.encode(addr, [['s', '字幕測試：牆上看得到這行嗎']]), t.port, t.host);
+    console.log('牆上現在應該有一行「字幕測試：牆上看得到這行嗎」（15 秒後清掉）');
+    console.log(`  看不到 → 字有改到，是 Arena 顯示的問題：第 ${L} 層第 1 格有沒有亮（在播）、這層 Opacity／B／Blend Mode、Text Block 的 Color／Size／Position Y`);
+    console.log('  看得到 → 字幕通了；演出時沒字就看操作台 Log 有沒有「wall 字幕 …」那行\n');
+    await sleep(15000);
+    sock.send(osc.encode(addr, [['s', ' ']]), t.port, t.host);   // 清掉測試字
     const file = path.join(__dirname, '..', 'config.json');
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (raw.arena.text !== found) {
