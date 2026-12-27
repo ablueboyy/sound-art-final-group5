@@ -70,7 +70,7 @@ function drawWall(){
     }
     const clip=layer.clips.find(c=>want.has(c));
     if(layer.name==='bg'){const v=$('wallVid'),isV=clip&&VID.has(clip);if(isV&&v.dataset.c!==clip){v.dataset.c=clip;v.src='/clips/'+clip+'.mp4';v.playbackRate=Math.min(4,speedX);v.play().catch(()=>{})}if(!isV&&v.dataset.c){v.pause();v.removeAttribute('src');v.dataset.c='';v.load()}v.style.display=isV?'block':'none';if(isV)continue}
-    if(!clip||clip==='subtitle')continue;
+    if(!clip||clip==='subtitle'||/^sub_\d/.test(clip))continue;
     if(clip==='black'){s+=full('#000',1);continue}
     if(clip==='redFlash'){s+=full('#a3000f',1);continue}
     if(clip==='qr'){s+=`<rect x="779" y="70" width="220" height="220" rx="8" fill="#fff"/><image href="/api/qr.svg" x="789" y="80" width="200" height="200"/><text x="889" y="320" fill="#cfc6ab" font-size="22" text-anchor="middle" font-family="Noto Sans TC,sans-serif">掃描加入・調低亮度・關掉聲音</text>`;continue}

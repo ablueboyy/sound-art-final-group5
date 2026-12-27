@@ -10,14 +10,14 @@ cfg.show.speed = 1;
 
 const HOLD = +(process.env.HOLD || C.TYPE_HOLD || 1.8);   // 打完之後至少停留幾秒
 const runs = +(process.argv[2] || 6);
-const problems = new Map();
+const problems = new Map(), noImg = new Set();   // noImg：沒有字幕圖片的句子（subMode image 時會顯示不出來）
 
 function runOnce(pickRight) {
   const hub = { log() {}, toControls() {}, toPhones() {}, toSims() {}, _role: () => [] };
   const bus = new Bus(cfg, hub);
   const subs = []; let now = 0, segTitle = '', segT0 = 0;
   const realNow = Date.now; Date.now = () => 1e12 + now * 1000;   // 「同時最多幾個聲音」的判斷也要用模擬時間
-  bus.subtitle = line => { const tt = C.typeTimes(line.text, line.who); subs.push({ T: now, seg: segTitle, rel: now - segT0, text: line.text, need: tt.dur }); };
+  bus.subtitle = line => { if (!C.subClip(line.who, line.text)) noImg.add(line.text); const tt = C.typeTimes(line.text, line.who); subs.push({ T: now, seg: segTitle, rel: now - segT0, text: line.text, need: tt.dur }); };
   bus._osc = () => {}; bus._out = () => {}; bus._sim = () => {};
   const eng = new Engine(bus, hub, cfg);
   eng._save = () => {}; eng._forget = () => {}; eng._status = () => {};
@@ -52,4 +52,9 @@ const list = [...problems.values()].sort((a, b) => a.seg.localeCompare(b.seg) ||
 console.log(`跑了 ${runs} 次、共 ${n} 句字幕；規則：打完字後至少停 ${HOLD} 秒才換下一句`);
 if (!list.length) console.log('字幕步調沒有問題');
 for (const p of list) console.log(`  ${p.seg} ${p.at.toFixed(1)} 秒「${p.prev}」→「${p.next}」差 ${p.short.toFixed(1)} 秒（${p.n}/${runs} 次）`);
-process.exit(list.length ? 1 : 0);
+const fs = require('fs'), path = require('path');
+const noFile = C.SUB_TEXTS.filter(x => !fs.existsSync(path.join(__dirname, '..', 'art', 'arena', x.clip + '.png')));
+if (noImg.size) console.log('!! 這些字幕沒有字幕圖片（show/content.js 的 SUB_TEXTS 要補）：\n  ' + [...noImg].join('\n  '));
+if (noFile.length) console.log(`!! 缺字幕圖片 ${noFile.length} 張（跑 npm run subs）`);
+else if (!noImg.size) console.log(`字幕圖片：${C.SUB_TEXTS.length} 句都有圖`);
+process.exit(list.length || noImg.size || noFile.length ? 1 : 0);

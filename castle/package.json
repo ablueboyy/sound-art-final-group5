@@ -17,7 +17,8 @@
     "arena": "node tools/arena_setup.js",
     "pack": "node tools/pack.js",
     "teacher": "node tools/make_teacher.js",
-    "qr": "node tools/qr.js"
+    "qr": "node tools/qr.js",
+    "subs": "python3 tools/make_subs.py"
   },
   "keywords": [],
   "author": "",

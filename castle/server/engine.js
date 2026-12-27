@@ -353,11 +353,11 @@ class Engine {
       [76.5 + D, () => {
         const ok = (result ? result.k : 'A') === L;
         if (ok) {
-          b.bell('good'); if (!(key === 'cellar')) b.caption('遠處的鐘，好好地響了一聲。');   // 地窖選對時囚犯會說謝謝，字幕留給她
+          b.bell('good'); if (!(key === 'cellar')) b.caption(C.FEEDBACK_CAPS[0]);   // 地窖選對時囚犯會說謝謝，字幕留給她
           b.wallSet({ dim: 0, red: 0, bright: 1 }); b.floorSet({ tint: 'dawn', dim: 0 }); b.phones({ t: 'candle', fx: 'normal' });
           this._at(3.5, () => { b.wallSet({ bright: 0 }); b.floorSet({ tint: R.tint }); });
         } else {
-          b.play('shriek', { az: R.az, gain: 0.9 }); b.caption('鐘沒有響……只有一聲尖叫。');
+          b.play('shriek', { az: R.az, gain: 0.9 }); b.caption(C.FEEDBACK_CAPS[1]);
           b.wallSet({ dim: 0, bright: 0, red: 0.45 }); b.floorSet({ fx: 'red' }); b.shake(); b.phones({ t: 'candle', fx: 'tremble' });
           this._at(1.5, () => b.floorSet({ fx: null }));
           this._at(3.5, () => b.wallSet({ red: 0 }));

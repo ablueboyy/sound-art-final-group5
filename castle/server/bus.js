@@ -127,8 +127,16 @@ class Bus {
     this.hub.toPhones({ t: 'sub', ...msg }, true);
     this._subClear();
     const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1, chars = [...line.text];
-    if (!tpl) { this.hub.log('!! 字幕沒送：config 的 arena.text 是空的', false); return; }
     const w = this.cfg.targets.wall;
+    if (this.cfg.arena.subMode === 'image') {   // 備案：每句是一張圖（sub 圖層第 2 格起），切格子顯示；沒有打字效果
+      const clip = C.subClip(line.who, line.text);
+      if (!clip) { this.hub.log(`!! 這句字幕沒有圖（跑 npm run subs）：${line.text}`, false); return; }
+      this.hub.log(`wall 字幕圖 ${clip}「${line.text}」${w.enabled ? '' : '（wall 沒開，沒送）'}`, w.enabled);
+      this.subNow = clip; this._wallArena();
+      this.subTimers.push(setTimeout(() => { this.subNow = null; this._wallArena(); }, (tt.dur + tt.hold) * 1000));
+      return;
+    }
+    if (!tpl) { this.hub.log('!! 字幕沒送：config 的 arena.text 是空的', false); return; }
     // 打字效果每個字都送一次，不逐字寫 Log；每句寫一行（送到哪、走 OSC 還是 HTTP）
     this.hub.log(`wall 字幕 ${tpl.replace('{L}', L)}「${line.text}」${w.enabled ? `→ ${w.via === 'http' ? 'HTTP' : 'OSC'} ${w.host}:${w.via === 'http' ? (w.httpPort || 8080) : w.port}` : '（wall 沒開，沒送）'}`, w.enabled);
     if (!w.enabled) return;
@@ -140,6 +148,7 @@ class Bus {
   // 清空牆上的字幕（Text Block 的預設文字不要一直掛在牆上）
   clearSubtitle() {
     this._subClear();
+    if (this.cfg.arena.subMode === 'image') { this.subNow = null; this._wallArena(); return; }
     const tpl = this.cfg.arena.text, L = C.WALL_LAYERS.findIndex(l => l.name === 'sub') + 1;
     if (tpl && this.cfg.targets.wall.enabled) this._out('wall', tpl.replace('{L}', L), [['s', ' ']]);
   }
@@ -263,7 +272,8 @@ class Bus {
     const put = id => { if (!id) return; const L = C.WALL_LAYERS.find(l => l.clips.includes(id)); if (L) want[L.name] = id; else this.hub.log('!! 牆面沒有這個圖層 ' + id, false); };
     put(w.bg); (w.els || []).forEach(put);
     put(w.red ? 'redTint' : w.moon ? 'moonLight' : w.bright ? 'brightTint' : w.dim ? 'dimBlack' : null);
-    put('subtitle');                       // 字幕圖層一直開著，文字空的就看不到
+    if (this.cfg.arena.subMode === 'image') put(this.subNow);   // 圖片字幕：有句子才開那一格，沒有就清掉這層
+    else put('subtitle');                  // 字幕圖層一直開著，文字空的就看不到
     put(w.fx);
     this._apply('wall', C.WALL_LAYERS, want, this.wallState);
     // 疊層的濃度、單一元素變暗
@@ -294,3 +304,4 @@ class Bus {
 }
 
 module.exports = Bus;
+module.exports.wrapLines = wrapLines;

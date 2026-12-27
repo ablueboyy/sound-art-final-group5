@@ -201,6 +201,21 @@ const TIME = {
 // 這張表要跟現場 Arena 的 composition 一模一樣：第幾層、第幾格。
 // 牆面 16:9（1920×1080，場館投影實測）；美術組 16:9 版原檔。上方是黑色漸層，放字幕和提示。
 // 每個 clip 的圖檔是 art/arena/<clip>.png（tools/prepare_art.py 從美術原檔產生）。
+// 全場會出現的每一句字幕（台詞＋提示字）：Arena 7.16 的 Text Block 不能用 OSC／HTTP 改字，
+// 所以每句先做成一張透明 PNG（npm run subs → art/arena/sub_NN.png），放在 sub 圖層第 2 格起，演出時切格子顯示。
+// engine.js 的提示字改了要跟著改這裡（npm test 的字幕檢查會抓出沒有圖的字幕）
+const FEEDBACK_CAPS = ['遠處的鐘，好好地響了一聲。', '鐘沒有響……只有一聲尖叫。'];
+const SUB_TEXTS = (() => {
+  const out = [], seen = new Set();
+  const add = (who, text) => { const k = who + '|' + text; if (text && !seen.has(k)) { seen.add(k); out.push({ who, text }); } };
+  for (const v of Object.values(LINES)) add(v.who, v.text);
+  for (const R of Object.values(ROOMS)) add('caption', '→ ' + R.name);
+  for (const R of Object.values(ROOMS)) for (const n of '一二三') add('caption', `第 ${n} 間・${R.name}`);
+  FEEDBACK_CAPS.forEach(t => add('caption', t));
+  return out.map((x, i) => ({ ...x, clip: 'sub_' + String(i + 1).padStart(2, '0') }));
+})();
+const subClip = (who, text) => (SUB_TEXTS.find(x => x.text === text && x.who === who) || SUB_TEXTS.find(x => x.text === text) || {}).clip;
+
 const WALL_LAYERS = [
   { name: 'sky',     clips: ['night', 'dawnSky', 'fireSky'] },     // 鐘塔窗外，墊在背景下面（背景的窗戶已去背）
   { name: 'bg',      clips: ['gate', 'hall', 'cellar', 'chapel', 'tower', 'trans1', 'trans2', 'gateOpen', 'gateEnter'] },   // 後四個是影片（mp4）：轉場、開門推近、走進門
@@ -227,7 +242,7 @@ const WALL_LAYERS = [
   { name: 'sym2',    clips: ['symG2', 'symR2', 'symD2'] },
   { name: 'qr',      clips: ['qr'] },
   { name: 'tone',    clips: ['dimBlack', 'redTint', 'moonLight', 'brightTint'] }, // 由我們做的純色疊層
-  { name: 'sub',     clips: ['subtitle'] },  // 字幕：Arena 的 Text Block（放在上方 1/3），文字由 interactive 用 OSC 一個字一個字送
+  { name: 'sub',     clips: ['subtitle', ...SUB_TEXTS.map(x => x.clip)] },  // 字幕：第 1 格 Text Block（Arena 7.29 用 OSC 打字）；第 2 格起是每句字幕的圖（7.16 用，config arena.subMode）
   { name: 'fx',      clips: ['black', 'redFlash'] },                // 驚嚇閃一下：全黑／全紅（風格規範不放鬼臉）
 ];
 const FLOOR_LAYERS = [
@@ -269,4 +284,4 @@ function soundList() {
 // 這些 clip 是影片：牆面 H.264 mp4；地板箭頭是 HAP Alpha mov（透明背景、循環播放；tools/make_motion.py 產生）
 const VIDEO = { trans1: '.mp4', trans2: '.mp4', gateOpen: '.mp4', gateEnter: '.mp4', arrow_on: '.mov', arrowL_on: '.mov', arrowR_on: '.mov' };
 const clipFile = c => c + (VIDEO[c] || '.png');
-module.exports = { VIDEO, clipFile, LINES, SFX, ROOMS, ROOM_KEYS, FRAGS, TIME, WALL_LAYERS, FLOOR_LAYERS, soundList, typeTimes };
+module.exports = { SUB_TEXTS, subClip, FEEDBACK_CAPS, VIDEO, clipFile, LINES, SFX, ROOMS, ROOM_KEYS, FRAGS, TIME, WALL_LAYERS, FLOOR_LAYERS, soundList, typeTimes };
