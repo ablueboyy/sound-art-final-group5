@@ -89,12 +89,27 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
     }
     throw last;
   };
+  // 字幕 Text Block：格子裡已經有文字參數就跳過；送出後一樣讀回來確認（7.16 載好了可能不回）
+  const hasText = async (L, Cn) => { try { const v = (await req('GET', `/composition/layers/${L}/clips/${Cn}`))?.video?.sourceparams; return !!(v && (v.Text || v.Font)); } catch { return false; } };
+  const openText = async (L, Cn, name) => {
+    const path = `/composition/layers/${L}/clips/${Cn}/open`, body = `source:///video/${encodeURIComponent(name || 'Text Block')}`;
+    if (dry) return req('POST', path, body, 'text/plain');
+    if (await hasText(L, Cn)) return;
+    let last = null, done = false, ok = false;
+    const post = req('POST', path, body, 'text/plain', { openMs: 15000 }).catch(e => { last = e; }).finally(() => { done = true; });
+    while (!done && !ok) { await new Promise(r => setTimeout(r, 500)); ok = await hasText(L, Cn); }
+    for (let k = 0; !ok && k < 6; k++) { ok = await hasText(L, Cn); if (!ok) await new Promise(r => setTimeout(r, 500)); }
+    if (ok) return;
+    await post;
+    throw new Error(`${(last && last.message) || '回了成功但格子裡沒有 Text Block'}。請手動：Arena 左下 Sources → 把 Text Block 拖到第 ${L} 層第 ${Cn} 格，再按一次「建立」（會接著設字型、位置）`);
+  };
   let stuck = false;   // 開檔等不到回應：Arena 多半被一個對話框擋住（或路徑不對），後面的不要再一個一個空等
   const step = async (what, fn) => {
     if (stuck) return;
     try { await fn(); res.ok++; } catch (e) {
       res.fail.push(`${what}：${e.message}`); log(`✕ ${what}：${e.message}`);
-      if (/秒沒回應/.test(e.message) && /\/open/.test(e.message)) {
+      // 只有「第一個圖檔就開不了」才停（每種寫法都不行，後面一定也不行）；之後偶爾一個影片逾時就跳過那格繼續
+      if (!fmt && !/Text Block/.test(e.message) && /秒沒回應/.test(e.message) && /\/open/.test(e.message)) {
         stuck = true;
         log('!! 停在這裡：Arena 開這個檔一直沒回。請看 Arena 那台的螢幕：');
         log('   1. 有沒有跳出視窗（找不到檔案、存檔提醒、更新通知…）→ 關掉它');
@@ -132,7 +147,9 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
         if (sources === null) sources = dry ? [] : await req('GET', '/sources').catch(() => []);
         const name = findSource(sources, /text\s*block|textblock/i) || findSource(sources, /text/i);
         if (!name && !dry) { res.manual.push(`第 ${L} 層（${layer.name}）第 ${Cn} 格：字幕 Text Block 要手動加（Sources → Text Block）`); continue; }
-        await step(`第 ${L} 層第 ${Cn} 格：字幕 Text Block`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, `source:///video/${encodeURIComponent(name || 'Text Block')}`, 'text/plain'));
+        const nf = res.fail.length;
+        await step(`第 ${L} 層第 ${Cn} 格：字幕 Text Block`, () => openText(L, Cn, name));
+        if (res.fail.length > nf) continue;   // Text Block 沒放進去：字型、位置先不設（手動放好再按一次「建立」）
         // 預設字型 Arial 沒有中文，字幕會變成方格：換成有中文的字型（優先思源宋體；沒裝就用 Windows 都有的微軟正黑體）
         await step(`第 ${L} 層第 ${Cn} 格：字幕字型換成中文字型`, async () => {
           if (dry) return req('PUT', `/parameter/by-id/<字幕的 Font>`, { value: FONTS[0] });

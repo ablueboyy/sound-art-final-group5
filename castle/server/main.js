@@ -174,7 +174,7 @@ wss.on('connection', ws => {
       else if (m.cmd === 'spktest') bus._osc('pd', '/sound/spktest', [['i', +m.ch || 0]]);
       else if (m.cmd === 'arenasetup' && ['wall', 'floor'].includes(m.which) && typeof m.dir === 'string' && m.dir.trim()) {
         if (arenaBusy) hub.log('Arena 一鍵建圖層：上一次還沒跑完', false);
-        else { arenaBusy = true; ArenaSetup.setup(cfg.targets[m.which], m.which, m.dir, { dry: !!m.dry, log: l => String(l).split('\n').forEach(x => hub.log(x, !m.dry)) }).catch(e => hub.log('!! ' + e.message, false)).finally(() => { arenaBusy = false; }); }
+        else { arenaBusy = true; ArenaSetup.setup(cfg.targets[m.which], m.which, m.dir, { dry: !!m.dry, log: l => String(l).split('\n').forEach(x => hub.log(x, !m.dry)) }).catch(e => hub.log('!! ' + e.message, false)).finally(() => { arenaBusy = false; if (!m.dry) { bus.resync(m.which); hub.log(`已對 ${m.which} 重送狀態（字幕的預設文字會被清掉）`, true); } }); }
       }
       else if (m.cmd === 'spkwalk') bus._osc('pd', '/sound/spkwalk', [['i', m.on ? 1 : 0]]);
       else if (m.cmd === 'spksave' && Array.isArray(m.list)) hub._send(me, { k: 'spksaved', list: saveSpeakers(m.list) });
