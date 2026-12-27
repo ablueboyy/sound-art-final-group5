@@ -15,21 +15,28 @@ const { nestBody } = require('./arena-http');
 const SERIF = ['Noto Serif TC Medium', 'Noto Serif TC', 'Source Han Serif TC', '思源宋體'];   // 設計上的字幕字型（明體），要另外安裝
 const FONTS = ['Microsoft JhengHei', 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', 'Microsoft YaHei', 'MingLiU'];   // 依序找第一個有的
 
-function fileURL(dir, name) {
+function fileURL(dir, name, raw = false) {
   let d = String(dir).trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/').replace(/\/+$/, '');
-  const parts = d.split('/').map((p, i) => (i === 0 && /^[A-Za-z]:$/.test(p)) ? p : encodeURIComponent(p));
+  const enc = raw ? (x => x) : encodeURIComponent;
+  const parts = d.split('/').map((p, i) => (i === 0 && /^[A-Za-z]:$/.test(p)) ? p : enc(p));
   d = parts.join('/');
-  return 'file:///' + d.replace(/^\/+/, '') + '/' + encodeURIComponent(name);
+  return 'file:///' + d.replace(/^\/+/, '') + '/' + enc(name);
 }
+// Arena 開檔的寫法：有的版本要編碼過的網址、有的要原樣路徑、有的不要 file://。第一個成功的就一直用
+const OPEN_FORMATS = [
+  ['編碼網址', (dir, f) => fileURL(dir, f)],
+  ['原樣網址', (dir, f) => fileURL(dir, f, true)],
+  ['Windows 路徑', (dir, f) => String(dir).trim().replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '') + '\\' + f],
+];
 
 async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
   const layers = which === 'floor' ? C.FLOOR_LAYERS : C.WALL_LAYERS;
   const base = `http://${t.host}:${t.httpPort || 8080}/api/v1`;
   const res = { ok: 0, fail: [], manual: [] };
-  const req = async (method, path, body, type = 'application/json') => {
+  const req = async (method, path, body, type = 'application/json', opt = {}) => {
     if (dry) { log(`（不送出）${method} ${path}${body !== undefined ? '  ' + (typeof body === 'string' ? body : JSON.stringify(body)) : ''}`); return null; }
     // 開檔（尤其影片）Arena 要讀完才回：等久一點；其他請求 10 秒
-    const ms = /\/open$/.test(path) ? 60000 : 10000;
+    const ms = /\/open$/.test(path) ? (opt.openMs || 60000) : 10000;
     let r;
     try {
       r = await fetch(base + path, { method, signal: AbortSignal.timeout(ms), headers: body !== undefined ? { 'Content-Type': type } : undefined,
@@ -53,6 +60,34 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
       const again = (await req('GET', scope))?.video?.sourceparams?.[key]?.value;
       if (again !== undefined && String(again) !== String(v)) throw new Error(`${key} 送出去了但 Arena 沒改（現在是 ${JSON.stringify(again)}）`);
     }
+  };
+  // 開一個檔：已經是這個檔就跳過；送出後不管有沒有回應，都讀回來看檔案到底有沒有載進去
+  // （手動拖得進去、程式卻卡住時，多半是開檔寫法不合這版 Arena：輪流試，成功的寫法後面一直用）
+  let fmt = null;
+  const clipName = async (L, Cn) => { try { return String((await req('GET', `/composition/layers/${L}/clips/${Cn}`))?.name?.value || ''); } catch { return ''; } };
+  const isIt = (n, f) => { const b = f.replace(/\.[^.]+$/, '').toLowerCase(); n = n.toLowerCase(); return !!n && (n === b || n.startsWith(b) || n.includes(f.toLowerCase())); };
+  const openClip = async (L, Cn, f) => {
+    if (dry) return req('POST', `/composition/layers/${L}/clips/${Cn}/open`, fileURL(dir, f), 'text/plain');
+    if (isIt(await clipName(L, Cn), f)) return;                    // 上次已經載好
+    const tries = fmt ? [fmt] : OPEN_FORMATS;
+    const video = /\.(mp4|mov)$/i.test(f);
+    let last;
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    for (const t of tries) {
+      last = null;
+      // 送出開檔，同時每半秒看格子：檔案一出現就算成功（有的版本載好了卻不回應）
+      let done = false;
+      const post = req('POST', `/composition/layers/${L}/clips/${Cn}/open`, t[1](dir, f), 'text/plain', { openMs: fmt ? (video ? 60000 : 20000) : (video ? 30000 : 12000) })
+        .catch(e => { last = e; }).finally(() => { done = true; });
+      let ok = false;
+      while (!done && !ok) { await sleep(500); ok = isIt(await clipName(L, Cn), f); }
+      for (let k = 0; !ok && k < 6; k++) { ok = isIt(await clipName(L, Cn), f); if (!ok) await sleep(500); }   // 回應後再等最多 3 秒
+      if (ok) { if (!fmt) { fmt = t; log(`   （這台 Arena 用「${t[0]}」寫法開檔）`); } return; }
+      await post;
+      if (!last) last = new Error(`POST /composition/layers/${L}/clips/${Cn}/open 回了成功，但格子裡沒有 ${f}（Arena 找不到檔案？）`);
+      if (!fmt) log(`   「${t[0]}」寫法沒成功：${last.message}`);
+    }
+    throw last;
   };
   let stuck = false;   // 開檔等不到回應：Arena 多半被一個對話框擋住（或路徑不對），後面的不要再一個一個空等
   const step = async (what, fn) => {
@@ -134,7 +169,7 @@ async function setup(t, which, dir, { dry = false, log = console.log } = {}) {
         });
         continue;
       }
-      await step(`第 ${L} 層第 ${Cn} 格：${C.clipFile(clip)}`, () => req('POST', `/composition/layers/${L}/clips/${Cn}/open`, fileURL(dir, C.clipFile(clip)), 'text/plain'));
+      await step(`第 ${L} 層第 ${Cn} 格：${C.clipFile(clip)}`, () => openClip(L, Cn, C.clipFile(clip)));
     }
   }
 
