@@ -248,10 +248,12 @@ VOWEL = {   # (F1..F5), (B1..B5)
     'a_f':  ((950, 1500, 2850, 3900, 4900), (110, 130, 180, 260, 320)),   # 女聲「啊」（尖叫）
     'ae_f': ((1050, 1750, 2900, 3950, 4950), (130, 150, 200, 280, 340)),
     'u_f':  ((480, 1050, 2650, 3700, 4700), (80, 100, 160, 240, 300)),    # 女聲「嗚」（哭）
+    'cry_f': ((620, 1150, 2750, 3800, 4800), (110, 140, 200, 280, 340)),  # 女聲哭到嘴半開的「嗚啊」，帶一點鼻音
     'e_m':  ((520, 1450, 2450, 3400, 4300), (70, 90, 130, 190, 230)),     # 男聲「呃／嘿」（笑）
     'a_m':  ((700, 1200, 2500, 3400, 4300), (80, 100, 140, 200, 240)),
     'm_m':  ((270, 1050, 2300, 3200, 4100), (60, 200, 200, 250, 280)),    # 閉嘴「嗯」
     'o_m':  ((500, 850, 2400, 3300, 4200), (70, 90, 140, 200, 240)),
+    'ae_m': ((660, 1720, 2410, 3400, 4300), (80, 100, 140, 200, 240)),   # 男聲「欸／嘿」（笑到嘴角咧開）
     'breath': ((600, 1300, 2500, 3500, 4500), (200, 250, 300, 350, 400)),
     'beast': ((260, 620, 1250, 2100, 2900), (90, 120, 180, 240, 300)),    # 大型動物：聲道比人長很多
 }
@@ -441,7 +443,9 @@ CHAIN_STYLE = {   # 鐵鏈的幾種做法。CHAIN 是現在用的那一種（地
     'D': dict(lo=170, hi=1600, tau=0.03, thud=1.1, rate=6, chatter=(1, 2), grind=1.0, f0=70, lp=1600, scr=0.45),  # 比 B 悶很多、重很多
     'E': dict(lo=130, hi=1100, tau=0.025, thud=1.4, rate=5, chatter=(1, 2), grind=1.2, f0=58, lp=1000, scr=0.3),  # 再更悶更重：幾乎只剩鐵的重量
 }
-CHAIN = 'B'
+# G：碰撞和 B 一模一樣（所以「砸開左牆」的鐵鏈落地不變），只是拖法不同——兩次又慢又長的拖行，碰撞更少、更重，刮地聲更大更長
+CHAIN_STYLE['G'] = dict(CHAIN_STYLE['B'], rate=3.5, grind=1.0, slow=True, scrape=1.25)
+CHAIN = 'G'
 
 
 def heavy_clank(r, g=1.0, style='A', size=1.0):
@@ -467,7 +471,7 @@ def heavy_clank(r, g=1.0, style='A', size=1.0):
 
 
 
-def scrape_stone(r, vel, bright=1.0, heavy=0.0, band=1.0):
+def scrape_stone(r, vel, bright=1.0, heavy=0.0, band=1.0, grind_band=None):
     """金屬在石頭上刮：表面一直卡住、滑開，每一下都讓鐵件「吱」地共振，所以聽得到刺耳的金屬刮地聲；
     再加上石頭被刮的沙沙聲。heavy：鐵很重時，底下還有低沉的磨地聲。vel 是每個樣本的速度（0～1）。"""
     n = len(vel)
@@ -480,7 +484,7 @@ def scrape_stone(r, vel, bright=1.0, heavy=0.0, band=1.0):
     if heavy:
         metal = resonators(grains, iron_modes(r, 22, 900 * band, 7500 * band, 0.025, 0.006))   # 鐵被刮得「嘰」：很短，不會一直嗡
         grit = bp(grains + r.n(n) * 0.05 * vel, 2000 * band, 9000 * band)                       # 石頭的沙沙
-        grind = lp(brown(r, n / SR), 300) * vel                                     # 很重的東西磨過地面
+        grind = (bp(brown(r, n / SR), *grind_band) if grind_band else lp(brown(r, n / SR), 300)) * vel   # 很重的東西磨過地面
         return pk(metal) * 1.0 + pk(grit) * 0.4 + pk(grind) * 0.6 * heavy
     f = 1.0
     g = resonators(grains, [(r.u(1800, 2400) * f, 0.004, 1), (r.u(3200, 3900) * f, 0.003, .8),
@@ -603,17 +607,26 @@ def pew_creak(r):
 
 
 def chain_drag_style(r, style='A'):
-    """一條又粗又重的鐵鏈在石頭地上被慢慢拖三下。每拉一下，整串先被扯直「鏗噹」一聲（最大聲、最清楚），
+    """一條又粗又重的鐵鏈在石頭地上被慢慢拖（一般三下；slow 的做法是兩次又慢又長的拖行）。每拉一下，整串先被扯直「鏗噹」一聲（最大聲、最清楚），
     接著一節一節實心的金屬碰撞（不是一堆細碎的喀喀），底下是鐵刮過石頭和低沉的磨地聲；停下來時鏈子重重落回地面。"""
     st = CHAIN_STYLE[style]
-    d = 3.4
+    slow = st.get('slow', False)
+    d = 3.5 if slow else 3.4
     y = z(d)
     tt = np.arange(ns(d)) / SR
-    vel = curve([(0, 0), (0.1, .8), (0.6, .55), (0.95, .05), (1.15, 0), (1.25, .9), (1.75, .6),
-                 (2.1, .05), (2.25, 0), (2.35, 1), (2.9, .7), (3.25, .1), (d, 0)], d, 0.04)
-    scr = scrape_stone(r, vel, heavy=st['grind'], band=st.get('scr', 1.0))
-    y += scr * 0.35
-    for at in (0.0, 1.22, 2.32):                                  # 扯直：最重的一下，兩三節一起撞
+    if slow:     # 兩次又慢又長的拖行：被扯直之後一路拖過去，中間會卡一下、頓一下
+        vel = curve([(0, 0), (0.12, .5), (0.5, .7), (0.9, .55), (1.25, .65), (1.55, .2), (1.7, 0), (1.85, 0),
+                     (1.98, .55), (2.4, .75), (2.8, .5), (3.15, .6), (3.38, .08), (d, 0)], d, 0.06)
+        taut, stops = (0.0, 1.86), (1.66, 3.36)
+    else:
+        vel = curve([(0, 0), (0.1, .8), (0.6, .55), (0.95, .05), (1.15, 0), (1.25, .9), (1.75, .6),
+                     (2.1, .05), (2.25, 0), (2.35, 1), (2.9, .7), (3.25, .1), (d, 0)], d, 0.04)
+        taut, stops = (0.0, 1.22, 2.32), (1.02, 2.15, 3.28)
+    scr = scrape_stone(r, vel, heavy=st['grind'], band=st.get('scr', 1.0), grind_band=(150, 700) if slow else None)
+    if slow:     # 鐵鏈被拖的頓挫：一下卡住、一下滑開
+        scr = scr * (0.55 + 0.45 * slow_noise(r, d, 6))
+    y += scr * st.get('scrape', 0.35)
+    for at in taut:                                               # 扯直：最重的一下，兩三節一起撞
         place(y, heavy_clank(r, 1.0, style, r.u(1.0, 1.15)), at)
         place(y, heavy_clank(r, 0.6, style, r.u(1.0, 1.2)), at + r.u(0.03, 0.06))
     t = 0.12
@@ -623,7 +636,7 @@ def chain_drag_style(r, style='A'):
         if t >= d - 0.15: break
         v = np.interp(t, tt, vel)
         if v > 0.08: place(y, heavy_clank(r, (0.25 + 0.6 * v) * r.u(0.6, 1.0), style, r.u(0.95, 1.25)), t)
-    for at in (1.02, 2.15, 3.28):                                 # 停下：鏈子重重落回地面
+    for at in stops:                                              # 停下：鏈子重重落回地面
         place(y, heavy_clank(r, 0.7, style, 1.1), at)
     if st.get('lp'): y = lp(y, st['lp'] * 1.3, 2)
     y = room(r, y, size=1.2, wet=0.18, rt=0.8, damp=2500)
@@ -1060,6 +1073,53 @@ def clock_odd(r):
 
 
 # ---------- 三個房間的選項 ----------
+def cry_voice(r, segs, d, breath=0.55, fscale=1.12):
+    """哭聲：一段段的聲音接在同一副聲帶上。每段 segs 給 t（開始）、dur（長度）、f0（[(0～1 的位置, Hz), ...]，可以突然跳＝破音）、
+    amp、v（母音），可選 att／rel（起音、收尾比例）、catch（哭到一半哽住、突然斷掉）。
+    整體加上哭的顫抖（每秒 5～7 下，音高和音量一起抖）、很重的氣音、不規則的音高。"""
+    n = ns(d)
+    amp = np.zeros(n); f0 = np.full(n, np.nan); hen = np.zeros(n); vpts = []
+    for sg in segs:
+        t0, dur = sg['t'], sg['dur']; i0, i1 = ns(t0), min(n, ns(t0 + dur))
+        u = np.linspace(0, 1, i1 - i0)
+        att, rel = sg.get('att', 0.12), sg.get('rel', 0.35)
+        env = np.minimum(1, u / att) * (np.ones_like(u) if sg.get('catch') else np.minimum(1, (1 - u) / rel) ** 0.8)
+        if sg.get('catch'): env[-ns(0.004):] *= np.linspace(1, 0, ns(0.004))           # 哽住：突然斷掉
+        amp[i0:i1] = np.maximum(amp[i0:i1], env * sg['amp'] * r.u(0.92, 1.08))
+        f0[i0:i1] = np.interp(u, [q for q, _ in sg['f0']], [h * r.u(.98, 1.02) for _, h in sg['f0']])
+        j0 = max(0, ns(t0 - 0.03))
+        hen[j0:i0] = np.maximum(hen[j0:i0], np.linspace(0, 1, i0 - j0) * sg['amp'] * 0.5)
+        vpts.append((t0 - 0.03, sg['v']))
+    idx = np.where(~np.isnan(f0))[0]
+    f0 = np.interp(np.arange(n), idx, f0[idx])
+    rate = 6.0 + 1.5 * slow_noise(r, d, 1.5, -1, 1)                                    # 顫抖的快慢也在變
+    tr = np.sin(2 * np.pi * np.cumsum(rate) / SR)
+    f0 = f0 * (1 + 0.035 * tr); amp = amp * (1 + 0.25 * tr)
+    src = glottal(r, f0, amp, oq=0.68, jitter=0.03, shimmer=0.15, breath=breath, rough=0.05, rough_hz=40, sub=0.05)
+    src = src + hp(r.n(n), 500) * hen * 0.4
+    F = []
+    for i in range(5):
+        pts = [(0.0, VOWEL[vpts[0][1]][0][i] * fscale)] + [(max(0.0, tv), VOWEL[v][0][i] * fscale) for tv, v in vpts] + [(d, VOWEL[vpts[-1][1]][0][i] * fscale)]
+        F.append(curve(sorted(pts), d, 0.03))
+    return formant_filter(src, F, [b * 1.3 for b in VOWEL['cry_f'][1]])
+
+
+def hitch(r, g=1.0, f0=480):
+    """哭的時候那種一抽一抽的吸氣：很短、帶一點被吸進去的尖細聲音。"""
+    dl = r.u(0.07, 0.1)
+    return breath_noise(r, dl, [(0, 0), (dl * 0.3, 1), (dl, 0)], 'u_f', inhale=True, rasp=0.45, f0=f0 * r.u(.95, 1.08), fscale=1.15) * g
+
+
+def sniffle(r, g=1.0):
+    """吸鼻子：鼻腔裡濕濕的氣流聲。"""
+    dl = 0.2
+    sn = bp(r.n(ns(dl)), 1500, 7000) * curve([(0, 0), (0.03, 1), (0.12, .6), (dl, 0)], dl)
+    sn = resonators(sn, [(r.u(2200, 2700), .006, 1), (r.u(4000, 4600), .004, .6)]) + sn * 0.6
+    sn *= 1 + 0.5 * np.sin(2 * np.pi * 35 * T(dl))                                     # 鼻涕的顫動
+    return pk(sn) * g
+
+
+
 def sob_cycle(r, base=310):
     """一次抽泣：急促的吸氣（帶一點聲音的「嗝」）→ 兩三聲顫抖的「嗚」。"""
     y = z(1.8)
@@ -1080,15 +1140,24 @@ def sob_cycle(r, base=310):
 
 @sfx('w_sob')
 def w_sob(r):
-    """大廳 A：畫裡的女人在啜泣。抽一口氣、嗚嗚兩三聲，吸鼻子，再一次。"""
-    d = 3.6
-    y = z(d)
-    a = sob_cycle(r, 320); place(y, a, 0)
-    sniff = bp(r.n(ns(0.18)), 2500, 8000) * curve([(0, 0), (0.03, 1), (0.18, 0)], 0.18) * 0.25
-    place(y, sniff, len(a) / SR + 0.12)
-    place(y, sob_cycle(r, 300) * 0.85, len(a) / SR + 0.42)
+    """大廳 A：畫裡的女人在哭。一抽一抽地吸三口氣 → 大哭一聲「嗚——啊——」，中間破音翻上去 → 兩聲哽住的抽噎「呃、呃」
+    → 吸鼻子 → 再抽兩口氣 → 第二聲哭，比較小、比較低，斷成兩截慢慢收掉。整段聲音一直在發抖、帶很多氣音。"""
+    d = 3.95
+    segs = [
+        dict(t=0.42, dur=1.05, f0=[(0, 330), (0.15, 370), (0.33, 385), (0.35, 480), (0.5, 455), (0.52, 360), (0.8, 300), (1, 250)],
+             amp=1.0, v='cry_f', att=0.1, rel=0.3),
+        dict(t=1.62, dur=0.13, f0=[(0, 360), (1, 300)], amp=0.65, v='u_f', att=0.15, catch=True),
+        dict(t=1.86, dur=0.15, f0=[(0, 340), (1, 280)], amp=0.55, v='u_f', att=0.15, catch=True),
+        dict(t=2.98, dur=0.45, f0=[(0, 300), (0.4, 325), (1, 270)], amp=0.6, v='u_f'),
+        dict(t=3.47, dur=0.42, f0=[(0, 285), (1, 215)], amp=0.4, v='cry_f', rel=0.6),
+    ]
+    y = cry_voice(r, segs, d)
+    pkv = np.abs(y).max()
+    for at, g in ((0.0, .35), (0.12, .45), (0.24, .6)): place(y, pk(hitch(r)) * g * pkv * 0.5, at)
+    place(y, sniffle(r, pkv * 0.3), 2.15)
+    for at, g in ((2.55, .4), (2.68, .45), (2.8, .35)): place(y, pk(hitch(r, f0=440)) * g * pkv * 0.45, at)
     y = hp(y, 120)
-    return loud(trim(y), -17)
+    return loud(trim(y, -50, 0.04), -17)
 
 
 def chuckle(r, d=3.9, base=110, n=9, fscale=1.0, gain=1.0, rate=3.3, hum=True, swell=False, cut=False):
@@ -1134,11 +1203,70 @@ def chuckle(r, d=3.9, base=110, n=9, fscale=1.0, gain=1.0, rate=3.3, hum=True, s
     return y * gain
 
 
+def evil_laugh(r, base=84.0, fscale=0.9, craze=1.0, gain=1.0, closed=True):
+    """邪惡的笑，照真人笑的樣子分三段：
+    1. 閉著嘴、從鼻子悶笑「哼、哼、哼、哼」（很低、很小聲）
+    2. 吸一口氣，張開嘴低低地「哈、哈、哈……」，一聲比一聲大
+    3. 再急吸一口氣，失控地「哈哈哈哈哈」：越來越快、越來越高，最後一聲最大、笑完就停
+    聲帶帶沙啞的顆粒（次諧波＋粗糙度）；每一聲的音高、母音、長短都不一樣，「h」的氣音和吸氣聲讓它像真人。"""
+    syl = []                                # (開始, 長度, 起音高, 尾音高, 音量, 母音)
+    inhales = []                            # (時間, 長度, 音量)
+    t = 0.04
+    if closed:
+        for k in range(4):
+            dur = r.u(0.10, 0.13)
+            syl.append((t, dur, base * 1.06 * r.u(.97, 1.03), base * 0.95, 0.22 + 0.04 * k, 'm_m'))
+            t += r.u(0.19, 0.24)
+        inhales.append((t - 0.02, 0.22, 0.18)); t += 0.26
+    for k in range(5):
+        dur = r.u(0.15, 0.19)
+        f = base * (1.08 + 0.05 * k) * r.u(.96, 1.04)
+        syl.append((t, dur, f * 1.08, f * 0.9, 0.5 + 0.07 * k, 'a_m' if k % 3 else 'ae_m'))
+        t += (0.27 - 0.012 * k) * r.u(0.94, 1.06)
+    inhales.append((t - 0.04, 0.15, 0.35)); t += 0.15
+    n3 = 8
+    for k in range(n3):
+        u = k / (n3 - 1)
+        last = k == n3 - 1
+        dur = 0.27 if last else (0.13 - 0.03 * u) * r.u(.9, 1.1)
+        f = base * (1.45 + 0.9 * u * craze) * r.u(.96, 1.04)
+        syl.append((t, dur, f * (1.12 if last else 1.08), f * (0.8 if last else 0.9), 0.72 + 0.28 * u, r.choice(['a_m', 'ae_m'])))
+        if not last: t += (0.19 - 0.06 * u * craze) * r.u(0.88, 1.12)
+    d = syl[-1][0] + syl[-1][1] + 0.06
+    n = ns(d); x = np.arange(n) / SR
+    amp = np.zeros(n); hen = np.zeros(n)
+    fpts = [(0.0, syl[0][2])]; vpts = []
+    for t0, dur, fa, fb, a, v in syl:
+        i0, i1 = ns(t0), min(n, ns(t0 + dur))
+        u = np.linspace(0, 1, i1 - i0)
+        env = np.minimum(1, u / 0.08) * (1 - u) ** 0.7               # 起音快、收得慢
+        amp[i0:i1] = np.maximum(amp[i0:i1], env * a * r.u(0.9, 1.1))
+        j0 = max(0, ns(t0 - 0.045))                                   # 每一聲前面的「h」氣音
+        hen[j0:i0] = np.maximum(hen[j0:i0], np.linspace(0, 1, i0 - j0) * a * 0.5)
+        fpts += [(t0, fa), (t0 + dur * 0.25, fa * 1.04), (t0 + dur, fb)]
+        vpts.append((t0 - 0.05, v))
+    fpts.append((d, syl[-1][3]))
+    f0 = curve(sorted(fpts), d)
+    src = glottal(r, f0, amp, oq=0.55, jitter=0.022, shimmer=0.1, breath=0.28, rough=0.14, rough_hz=33, sub=0.2)
+    src = src + hp(r.n(n), 400) * hen * 0.35                          # 「h」走同一個口腔，所以聽起來是「哈」不是「嘶」
+    F = []
+    for i in range(5):                                                # 母音跟著每一聲變（哼→哈→嘿），中間平滑過渡
+        pts = [(0.0, VOWEL[vpts[0][1]][0][i] * fscale)] + [(max(0.0, tv), VOWEL[v][0][i] * fscale) for tv, v in vpts] + [(d, VOWEL[vpts[-1][1]][0][i] * fscale)]
+        F.append(curve(sorted(pts), d, 0.02))
+    Bw = [b * 1.15 for b in VOWEL['a_m'][1]]
+    y = formant_filter(src, F, Bw)
+    for ti, dl, a in inhales:                                         # 笑到一半急吸一口氣
+        g = breath_noise(r, dl, [(0, 0), (dl * 0.25, 1), (dl, 0)], 'a_m', inhale=True, rasp=0.35, f0=base * 1.6, fscale=fscale)
+        place(y, pk(g) * a * np.abs(y).max() * 0.55, ti)
+    return y * gain
+
+
+
 @sfx('m_laugh')
 def m_laugh(r):
-    """大廳 B：畫裡的男人低低地笑。從很小聲的悶笑開始，一聲比一聲大、越笑越急、越笑越高，
-    最後一聲最大聲，笑完就停——沒有「嗯」，也不拖尾巴。"""
-    y = chuckle(r, 4.3, 104, 12, rate=3.0, hum=False, swell=True, cut=False)
+    """大廳 B：畫裡的男人在笑。先閉著嘴低低地悶笑，吸一口氣張嘴「哈、哈、哈」，再越笑越快、越高、越失控，
+    最後一聲最大、笑完就停。聲音低沉沙啞。"""
+    y = evil_laugh(r, base=84, fscale=0.9, craze=1.0)
     y = hp(y, 70)
     return loud(trim(y, -50, 0.03), -16)
 
@@ -1238,30 +1366,35 @@ def chapel_dark(r):
 # ---------- 揭曉 ----------
 @sfx('res_hall_A')
 def res_hall_A(r):
-    """大廳選對：女人的啜泣慢慢停下，最後一聲長長的、鬆了一口氣的嘆息。"""
+    """大廳選對：女人的哭慢慢停下來——最後一聲小小的哭、一下哽住、抽兩口氣，然後深深吸一口氣，
+    長長地、鬆了一口氣地嘆出來。和「女人啜泣」是同一個聲音。"""
     d = 3.0
-    y = z(d)
-    place(y, sob_cycle(r, 300)[:ns(1.2)] * curve([(0, 1), (1.2, .4)], 1.2), 0)
-    sigh_in = breath_noise(r, 0.4, [(0, 0), (0.1, .8), (0.4, 0)], 'u_f', inhale=True, fscale=1.15)
-    place(y, sigh_in * 0.4, 1.3)
+    segs = [
+        dict(t=0.05, dur=0.7, f0=[(0, 300), (0.3, 325), (0.32, 400), (0.42, 380), (0.45, 300), (1, 245)], amp=0.75, v='cry_f', rel=0.4),
+        dict(t=0.86, dur=0.12, f0=[(0, 320), (1, 280)], amp=0.45, v='u_f', att=0.15, catch=True),
+    ]
+    y = cry_voice(r, segs, d)
+    pkv = np.abs(y).max()
+    for at, g in ((1.08, .35), (1.2, .28)): place(y, pk(hitch(r, f0=430)) * g * pkv * 0.45, at)
+    inh = breath_noise(r, 0.4, [(0, 0), (0.15, .8), (0.4, 0)], 'u_f', inhale=True, fscale=1.15)
+    place(y, pk(inh) * pkv * 0.18, 1.35)
     ds = 1.2
-    sigh = voice(r, ds, [(0, 330), (ds * .3, 300), (ds, 220)], [(0, 0), (0.06, 1), (ds * .5, .5), (ds, 0)], 'a_f',
+    sigh = voice(r, ds, [(0, 320), (ds * .25, 290), (ds, 200)], [(0, 0), (0.06, 1), (ds * .5, .5), (ds, 0)], 'a_f',
                  breath=1.6, jitter=0.02, shimmer=0.1, fscale=0.95, oq=0.7)
-    place(y, sigh * 0.7, 1.75)
+    place(y, pk(sigh) * pkv * 0.6, 1.78)
     y = hp(y, 120)
-    return loud(trim(y), -18)
+    return loud(trim(y, -50, 0.04), -18)
 
 
 @sfx('res_hall_B')
 def res_hall_B(r):
-    """大廳選錯：男人的笑越笑越大聲，然後分裂成好多個——每一個都是同一個人，只是高低、快慢不一樣，從各處一起笑。"""
+    """大廳選錯：同一個男人的笑越笑越大聲，然後分裂成好多個——每一個都是他，只是高低、快慢不一樣，從各處一起失控地笑。"""
     d = 5.0
     y = z(d)
-    place(y, chuckle(r, 2.2, 116, 6, gain=0.7, rate=3.6, hum=False), 0)
+    place(y, evil_laugh(r, base=84, fscale=0.9, craze=0.8, gain=0.75), 0)
     for k in range(9):
         at = 1.0 + k * 0.33 + r.u(0, 0.15)
-        fs = r.u(0.85, 1.25); base = r.u(95, 170)
-        c = chuckle(r, d - at, base, r.g.integers(6, 10), fscale=fs, gain=r.u(.4, .8), rate=r.u(3.4, 5.0), hum=False)
+        c = evil_laugh(r, base=r.u(72, 130), fscale=r.u(0.82, 1.1), craze=r.u(0.6, 1.3), gain=r.u(.4, .8), closed=False)
         place(y, c, at)
     y = hp(y, 70) * curve([(0, .6), (1.2, .7), (4.0, 1), (d, .8)], d)
     y = y * adsr(len(y), 0.001, 0.35)
