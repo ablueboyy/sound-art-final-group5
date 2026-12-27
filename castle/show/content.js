@@ -46,7 +46,7 @@ const LINES = {
   d_trick_black: { who: 'devil', text: '燈又跳了。等我一下。', az: 180, near: 1 },
   d_trick_clock: { who: 'devil', text: '這個鐘我修過很多次了，它就是不聽。', el: 1 },
   // 大廳
-  d_hall_intro: { who: 'devil', text: '大廳。這兩幅畫，我最喜歡了。其中一幅裡，關著那天晚上沒逃出去的人。', note: '像介紹收藏品；另一幅是屋主自己（男人的笑臉）' },
+  d_hall_intro: { who: 'devil', text: '大廳。這兩幅畫，我最喜歡了。其中一幅裡，關著那天晚上沒逃出去的人的靈魂。', note: '像介紹收藏品；另一幅是屋主自己（男人的笑臉）' },
   d_hall_q:     { who: 'devil', text: '另一幅……是我。你們要放誰出來？', note: '選對＝女人（被關的人）；跟地窖「哪邊後面真的有人」同一個邏輯' },
   d_hall_A:     { who: 'devil', text: '她一直在哭，從那天晚上開始。跟她說話幹嘛？', note: '不屑' },
   d_hall_B:     { who: 'devil', text: '選我啊。謝謝。', note: '滿意，帶笑' },
@@ -130,7 +130,7 @@ const ROOMS = {
     name: '大廳', az: 0, sym: 1, tint: 'hall',
     amb: 'amb_hall', rep: 'rep_hall', ev: 'ev_hall', from: 'd_from_hall', help: 'w_help',
     intro: 'd_hall_intro', q: 'd_hall_q', ask: '要放哪一幅畫裡的人出來？',
-    why: '女人的畫裡關著那天晚上沒逃出去的人，男人那幅是屋主自己。線索：只有她那幅畫的玻璃裂開了。',
+    why: '女人的畫裡關著那天晚上沒逃出去的人的靈魂，男人那幅是屋主自己。線索：只有她那幅畫的玻璃裂開了。',
     light: 'A',              // 選女人＝找到屋主（畫面 A：女人的畫恢復平靜）
     frag: '',                // 線索待定（空的就不發）
     opts: {
