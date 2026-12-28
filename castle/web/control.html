@@ -66,7 +66,8 @@ button.panic{background:var(--red);border-color:var(--red);font-weight:700}
   <h2>Arena 一鍵建圖層</h2>
   <p style="color:var(--mute);margin:0 0 6px;font-size:13px">先在那台 Arena 開一個新的空 composition（Composition → New），並開著 Preferences → Webserver。路徑填<b>那台 Arena 電腦上</b>解壓出來的 clips 資料夾，例如 <code>C:\Users\xxx\Desktop\wall\clips</code>。結果看下面的 Log。</p>
   <div class="row"><select id="aw"><option value="wall">wall（牆面）</option><option value="floor">floor（地板）</option></select><input id="adir" placeholder="clips 資料夾在 Arena 電腦上的路徑" style="flex:1;min-width:16em"></div>
-  <div class="row" style="margin-top:8px"><button id="arun">建立</button><button id="adry">先看會做什麼（不送出）</button></div>
+  <div class="row" style="margin-top:8px"><button id="arun">建立</button><button id="adry">先看會做什麼（不送出）</button><button id="afix" title="不重建、不換檔：每層設成 Blend Mode Alpha、Opacity 100%、不 Bypass">🩹 修正透明度（不重建）</button></div>
+  <p style="color:var(--mute);margin:6px 0 0;font-size:12px">圖看起來半透明（蠟燭、人像、鐘）、某層整個不見：選 wall 或 floor 按「修正透明度」，不用填路徑、不會重建</p>
  </div>
 </div>
 <div class="card"><h2>Log（送出的 OSC 指令）</h2><div id="log" aria-live="off"></div></div>
@@ -107,17 +108,21 @@ function spkDraw(){
   $('spkhint').textContent=live?'亮＝那顆喇叭現在有聲音。':'照 interactive 送給 Pd 的方位估算，排練時看聲音往哪裡跑；實際有沒有響要接上 Pd 才知道。'+(snd.length?`　現在 ${snd.length} 個聲音`:'');
 }
 setInterval(spkDraw,100);
+$('afix')&&($('afix').onclick=()=>send({cmd:'arenafix',which:$('aw').value}));
 const arena=dry=>{const dir=$('adir').value.trim();if(!dir){$('adir').focus();return}localStorage.setItem('adir-'+$('aw').value,dir);send({cmd:'arenasetup',which:$('aw').value,dir,dry})};
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='start'&&running){if(window.confirm('演出進行中，確定要重新開始？'))send({cmd:'start',force:true});return}send({cmd:c})});
 let running=false;
 document.querySelectorAll('[data-bell]').forEach(b=>b.onclick=()=>send({cmd:'test',bell:b.dataset.bell}));
 $('tplay').onclick=()=>send({cmd:'test',id:$('tid').value,az:$('taz').value,el:$('tel').checked?1:0,tell:$('ttell').checked});
 $('speed').onchange=()=>send({cmd:'speed',x:$('speed').value});
-const MIXK=[['line','台詞（字幕打字聲）'],['sfx','音效'],['amb','底噪']];
-$('mix').innerHTML=MIXK.map(([k,n])=>`<div class="row" style="margin:4px 0"><span style="width:9em">${n}</span><input type="range" id="mx-${k}" min="-24" max="12" step="1" style="flex:1"><b id="mv-${k}" style="width:4em;text-align:right">0 dB</b></div>`).join('');
+let MIXK=[];
 let mixT=null;
-MIXK.forEach(([k])=>{const r=$('mx-'+k);r.oninput=()=>{$('mv-'+k).textContent=r.value+' dB';clearTimeout(mixT);mixT=setTimeout(()=>send({cmd:'mix',mix:Object.fromEntries(MIXK.map(([q])=>[q,+$('mx-'+q).value]))}),150)}});
-function showMix(v){MIXK.forEach(([k])=>{if(v[k]==null)return;$('mx-'+k).value=v[k];$('mv-'+k).textContent=v[k]+' dB'})}
+function buildMix(cats){
+  if(JSON.stringify(cats)===JSON.stringify(MIXK))return;MIXK=cats;
+  $('mix').innerHTML=MIXK.map(([k,n])=>`<div class="row" style="margin:2px 0"><span style="width:11em">${n}</span><input type="range" id="mx-${k}" min="-24" max="12" step="1" style="flex:1"><b id="mv-${k}" style="width:4em;text-align:right">0 dB</b></div>`).join('')+'<p class="mute" style="margin:4px 0 0;font-size:12px">0＝自動補償後的原本音量；拉到 +12 也不會爆音（程式會擋在不破音的最大值）。鐘聲是 Pd 即時合成，不在這裡調</p>';
+  MIXK.forEach(([k])=>{const r=$('mx-'+k);r.oninput=()=>{$('mv-'+k).textContent=(r.value>0?'+':'')+r.value+' dB';clearTimeout(mixT);mixT=setTimeout(()=>send({cmd:'mix',mix:Object.fromEntries(MIXK.map(([q])=>[q,+$('mx-'+q).value]))}),150)}});
+}
+function showMix(v,cats){if(cats)buildMix(cats);MIXK.forEach(([k])=>{if(v[k]==null)return;$('mx-'+k).value=v[k];$('mv-'+k).textContent=(v[k]>0?'+':'')+v[k]+' dB'})}
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function status(s){
   running=s.phase==='running';document.getElementById('resume').style.display=s.canResume?'':'none';
@@ -145,7 +150,7 @@ function connect(){
    const now=[];v.forEach((d,i)=>{const c=levCells[i],a=Math.max(0,Math.min(1,(d-40)/50));if(d>40){now.push(i+1);levWas.add(i+1)}c.className=(d>40?'on':'')+(levWas.has(i+1)?' was':'');c.style.background=d>40?`hsl(${120-a*120} 70% ${35+a*20}%)`:''});
    $('levsum').textContent=`現在有聲音：${now.length?now.join('、'):'（無）'}　｜　清除後出過聲的聲道（金框）共 ${levWas.size} 個`+(levWas.size&&levWas.size<6?'　← 很少：如果 Pd 這裡有亮但喇叭沒響，檢查 Pd 的 Audio Settings 輸出聲道數要 64':'')}
   $('levclr').onclick=()=>{levWas.clear()};
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log'){log(m);spkTrack(m)}else if(m.k==='lev')lev(m.v);else if(m.k==='mix')showMix(m.v);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='status')status(m.s);else if(m.k==='log'){log(m);spkTrack(m)}else if(m.k==='lev')lev(m.v);else if(m.k==='mix')showMix(m.v,m.cats);else if(m.k==='phones')$('phones').textContent=m.n;else if(m.k==='health'){const p=m.pd,b=$('pdh');b.textContent=!p.enabled?'沒開（上面 OSC 輸出的 pd 沒勾）':p.ok?'● 有回應':'✕ 沒有回應'+(p.ago!=null?`（${p.ago} 秒前最後一次）`:'')+'：檢查 IP、Pd 有沒有開 castle.pd、防火牆';b.style.color=!p.enabled?'':p.ok?'var(--ok)':'var(--red)';for(const k of ['wall','floor']){const a=(m.arena||{})[k],e=$('ah-'+k);if(!a)continue;e.textContent=!a.enabled?'沒開（OSC 輸出沒勾）':a.ok?`● ${a.host} 有回應（${a.name}，走 ${a.via==='http'?'HTTP':'OSC'}）`:`✕ ${a.host}:8080 沒回應（${a.err}）`+(a.via==='http'?'：檢查 IP、Arena 的 Preferences → Webserver':'：走 OSC 時這只代表網頁伺服器沒開，OSC 可能還是通的');e.style.color=!a.enabled?'':a.ok?'var(--ok)':a.via==='http'?'var(--red)':'var(--mute)'}}};
   ws.onclose=()=>{$('seg').textContent='與 interactive 程式斷線，重新連線中…';setTimeout(connect,1500)};
 }
 $('arun').onclick=()=>arena(false);$('adry').onclick=()=>arena(true);$('aw').onchange=()=>$('adir').value=localStorage.getItem('adir-'+$('aw').value)||'';$('adir').value=localStorage.getItem('adir-wall')||'';

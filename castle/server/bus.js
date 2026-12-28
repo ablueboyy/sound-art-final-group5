@@ -17,7 +17,26 @@ const PRI2 = new Set(['shriek', 'bang', 'steps_run', 'breath', 'slam', 'clock_od
 const C = require('../show/content');
 // 音量：每個聲音的自動補償（tools/loudness.py 量的）＋三類的混音（操作台可以即時調，存在 mix.json）
 const MIX_FILE = path.join(__dirname, '..', 'mix.json');
-const MIX_DEFAULT = { line: -3, sfx: 0, amb: -3 };   // dB；現場覺得台詞太大、其他聽不到 → 台詞先低一點
+// 混音分類（操作台每類一個拉桿，dB）。預設值照 12/27 小黑盒彩排的回饋：
+// 驚嚇用到最大聲、表決倒數大聲一點、開場火焰／大廳哭聲／地窖敲磚太小聲、禮拜堂全部大聲一點
+const MIX_CATS = [
+  ['line',    '打字聲（台詞）',     -3, id => !!C.LINES[id]],
+  ['bgm',     '背景音樂',           -3, id => /^amb_/.test(id)],
+  ['env',     '環境音（隨機事件）',  0, id => /^ev_/.test(id)],
+  ['scare',   '驚嚇',               12, id => ['shriek', 'bang', 'steps_run', 'breath', 'scream_far', 'steps_behind', 'trapped'].includes(id)],
+  ['vote',    '表決倒數（鐘擺）',    6, id => id === 'pendulum'],
+  ['opening', '開場（門、電話、鐘樓）', 0, id => ['door_creak', 'phone_ring', 'phone_static', 'clock12', 'slam'].includes(id)],
+  ['fire',    '開場火焰',            6, id => id === 'fire_old'],
+  ['cry',     '大廳：女人哭泣',      6, id => ['w_sob', 'res_hall_A'].includes(id)],
+  ['hall',    '大廳：其他',          0, id => /hall/.test(id) || id === 'm_laugh'],
+  ['knock',   '地窖：敲磚',          6, id => /^knock_/.test(id)],
+  ['cellar',  '地窖：其他',          0, id => /cellar/.test(id)],
+  ['chapel',  '禮拜堂',              3, id => /chapel/.test(id)],
+  ['move',    '走路／轉場',          0, id => ['walk', 'stairs', 'dawn'].includes(id)],
+  ['hint',    '提示音（叮、亂報時）', 0, id => ['ding', 'clock_odd'].includes(id)],
+];
+const MIX_DEFAULT = Object.fromEntries(MIX_CATS.map(c => [c[0], c[2]]));
+const HEADROOM = -0.5;   // 拉桿再大，波峰也不超過 −0.5 dBFS（不爆音）：驚嚇 +12 就是「不爆音的最大聲」
 const AMB_BASE = 0.35;                               // 底噪原本固定的音量
 const dbLin = db => Math.pow(10, db / 20);
 function readJSON(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } }
@@ -52,8 +71,13 @@ class Bus {
     this.hlTimers = new Set();
     this.subTimers = [];
     this.active = [];       // 正在響的音效：{ id, pri, end, bell }
-    this.norm = (readJSON(path.join(SOUND_DIR, '_loudness.json')) || {}).db || {};
-    this.mix = { ...MIX_DEFAULT, ...(config.mix || {}), ...(readJSON(MIX_FILE) || {}) };
+    const loud = readJSON(path.join(SOUND_DIR, '_loudness.json')) || {};
+    this.norm = loud.db || {}; this.peak = loud.peak || {};
+    const saved = readJSON(MIX_FILE) || {};
+    if (saved.amb != null && saved.bgm == null) saved.bgm = saved.amb;   // 舊版 mix.json（line／sfx／amb 三類）
+    if (saved.cats !== 2) { for (const k of Object.keys(saved)) if (k !== 'line' && k !== 'bgm') delete saved[k]; }   // 舊版的「音效」一類不沿用，改用新的預設
+    delete saved.cats;
+    this.mix = { ...MIX_DEFAULT, ...(config.mix || {}), ...saved };
     this.durCache = {};
     this.arenaHttp = new ArenaHttp(m => hub.log(m, false));
     for (const R of Object.values(C.ROOMS)) for (const o of Object.values(R.opts)) { PRI2.add(o.snd); PRI2.add(o.res); }
@@ -158,11 +182,16 @@ class Bus {
     this._sim({ k: 'sound', cmd: 'stop', id, fade });
   }
   // 這個聲音實際要乘多少：自動補償 × 類別混音
-  _cat(id) { return C.LINES[id] ? 'line' : /^amb_/.test(id) ? 'amb' : 'sfx'; }
-  _level(id) { return dbLin((this.norm[id] || 0) + (this.mix[this._cat(id)] || 0)); }
-  setMix(m) {               // 操作台拉桿：{ line, sfx, amb }（dB，−24～+12）
+  _cat(id) { const c = MIX_CATS.find(c => c[3](id)); return c ? c[0] : 'other'; }
+  _level(id) {
+    const db = (this.norm[id] || 0) + (this.mix[this._cat(id)] || 0);
+    const pk = this.peak[id];
+    return dbLin(pk == null ? db : Math.min(db, HEADROOM - pk));
+  }
+  mixCats() { return MIX_CATS.map(c => [c[0], c[1]]); }
+  setMix(m) {               // 操作台拉桿：{ 分類: dB }（−24～+12）
     for (const k of Object.keys(MIX_DEFAULT)) if (Number.isFinite(+m[k])) this.mix[k] = Math.max(-24, Math.min(12, Math.round(+m[k])));
-    try { fs.writeFileSync(MIX_FILE, JSON.stringify(this.mix)); } catch (e) { this.hub.log('!! 存不了 mix.json：' + e.message, false); }
+    try { fs.writeFileSync(MIX_FILE, JSON.stringify({ ...this.mix, cats: 2 })); } catch (e) { this.hub.log('!! 存不了 mix.json：' + e.message, false); }
     if (this.amb && this._via(this.amb) !== 'qlab') { const id = this.amb; this.amb = null; this.ambience(id); }   // 底噪馬上換音量
     return this.mix;
   }

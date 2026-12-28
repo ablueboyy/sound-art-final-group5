@@ -417,14 +417,14 @@ class Engine {
     const syms = C.ROOM_KEYS.map(k => { const j = this.s.order.indexOf(k); return (this.s.right[j] ? 'symG' : 'symR') + C.ROOMS[k].sym; });
     const reasons = this.s.order.map((k, j) => ({ room: C.ROOMS[k].name, right: this.s.right[j], why: C.ROOMS[k].why }));
     const cues = good ? [
-      [0, () => { b.bell('good'); b.show({ bg: 'tower', els: ['dawnSky', 'bell', ...syms], bright: 1 }); b.floorSet({ tint: 'dawn', dim: 0 }); }],   // 窗外天亮
+      [0, () => { b.bell('good'); b.show({ bg: 'tower', els: ['night', 'bell', ...syms], bright: 1 }); b.floorSet({ tint: 'dawn', dim: 0 }); }],   // 天空固定夜空（Arena 現場切天空會亂跳）；天亮靠亮光疊層
       [1.5, () => b.bell('good')],
       [3, () => b.bell('good')],
       [4.5, () => this._say('d_end_good', { tell: 0 })],
       [8, () => { b.ambience(null); b.play('dawn', { az: 0 }); b.phones({ t: 'end', escaped: true, reasons }); }],
     ] : [
       [0, () => this._say(n === 1 ? 'd_end_count1' : 'd_end_count0', { tell: 0 })],
-      [3, () => { b.play('slam', { az: 0 }); b.play('fire_old', { az: 0, gain: 0.8 }); b.bell('bad'); b.show({ bg: 'tower', els: ['fireSky', 'bell', 'bellCrack', ...syms], red: 0.3 }); b.shake(); }],   // 窗外又燒起來
+      [3, () => { b.play('slam', { az: 0 }); b.play('fire_old', { az: 0, gain: 0.8 }); b.bell('bad'); b.show({ bg: 'tower', els: ['night', 'bell', 'bellCrack', ...syms], red: 0.3 }); b.shake(); }],   // 窗外又燒起來
       [6, () => this._say('d_end_bad')],
       [9, () => { b.play('trapped', { az: 0 }); b.rotate(1, 6); b.floorSet({ fx: 'red' }); }],
       [16, () => { b.silence(); b.wallSet({ fx: 'black' }); b.floorSet({ fx: 'black' }); b.phones({ t: 'end', escaped: false, reasons }); }],

@@ -151,7 +151,7 @@ wss.on('connection', ws => {
       if (!['phone', 'control', 'sim'].includes(m.hello)) return;
       if (m.hello === 'phone' && (typeof m.id !== 'string' || m.id.length > 40)) m.id = undefined;
       me = hub.add(ws, m.hello, m.id || 'c' + nextId++);
-      if (m.hello === 'control') { hub._send(me, { k: 'mix', v: bus.mix }); hub._send(me, { k: 'status', s: engine.status() }); hub._send(me, healthMsg()); hub.logBuf.forEach(e => hub._send(me, e)); hub._count(); }
+      if (m.hello === 'control') { hub._send(me, { k: 'mix', v: bus.mix, cats: bus.mixCats() }); hub._send(me, { k: 'status', s: engine.status() }); hub._send(me, healthMsg()); hub.logBuf.forEach(e => hub._send(me, e)); hub._count(); }
       if (m.hello === 'phone') hub.resendPhone(me, engine.myBallot(me.id));
       if (m.hello === 'sim') { hub._send(me, { k: 'speed', x: engine.speed || 1 }); hub._send(me, { k: 'wall', state: bus.wall }); hub._send(me, { k: 'floor', state: bus.floor }); }
       return;
@@ -168,9 +168,13 @@ wss.on('connection', ws => {
       else if (m.cmd === 'blackout') engine.blackout();
       else if (m.cmd === 'force') engine.force(m.k);
       else if (m.cmd === 'speed') engine.setSpeed(+m.x || 1);
-      else if (m.cmd === 'mix' && m.mix) { const v = bus.setMix(m.mix); hub.toControls({ k: 'mix', v }); hub.log(`混音：台詞 ${v.line} dB、音效 ${v.sfx} dB、底噪 ${v.amb} dB`, true); }
+      else if (m.cmd === 'mix' && m.mix) { const v = bus.setMix(m.mix); hub.toControls({ k: 'mix', v, cats: bus.mixCats() }); hub.log('混音：' + bus.mixCats().map(([k, n]) => `${n} ${v[k] > 0 ? '+' : ''}${v[k]}`).join('、') + ' dB', true); }
       else if (m.cmd === 'target') { if (cfg.targets[m.name]) { cfg.targets[m.name].enabled = !!m.on; hub.log(`${m.name} ${m.on ? '開始' : '停止'}送出 OSC`, true); if (m.on) bus.resync(m.name); } }
       else if (m.cmd === 'resync') bus.resync();
+      else if (m.cmd === 'arenafix' && cfg.targets[m.which]) {   // 修正透明度：不重建圖層
+        if (arenaBusy) hub.log('!! Arena 正在建圖層，等它做完', false);
+        else { arenaBusy = true; ArenaSetup.fixLayers(cfg.targets[m.which], m.which, { log: l => hub.log(l, true) }).catch(e => hub.log('!! ' + e.message, false)).finally(() => { arenaBusy = false; bus.resync(m.which); }); }
+      }
       else if (m.cmd === 'spktest') bus._osc('pd', '/sound/spktest', [['i', +m.ch || 0]]);
       else if (m.cmd === 'arenasetup' && ['wall', 'floor'].includes(m.which) && typeof m.dir === 'string' && m.dir.trim()) {
         if (arenaBusy) hub.log('Arena 一鍵建圖層：上一次還沒跑完', false);

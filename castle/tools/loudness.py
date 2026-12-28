@@ -35,10 +35,12 @@ def measure(a, sr):
 
 m = {}
 for p in sorted(glob.glob(os.path.join(SND, '*.wav'))):
-    a, sr = read(p); m[os.path.basename(p)[:-4]] = measure(a, sr)
+    o = os.path.join(ROOT, 'sound_orig', os.path.basename(p))   # boost.py 加大過的：量原檔，自動補償才不會把加大的部分抵掉
+    a, sr = read(o if os.path.exists(o) else p); m[os.path.basename(p)[:-4]] = measure(a, sr)
 target = float(np.median([v[0] for v in m.values()]))
 out = {k: round(float(min(MAXDB, max(-MAXDB, target - l), -1 - pk)), 1) for k, (l, pk) in m.items()}
-json.dump({'_說明': '每個聲音播放時要加減多少 dB（tools/loudness.py 產生，不要手改）', 'target': round(target, 1), 'db': out},
+peak = {k: round(float(pk), 1) for k, (l, pk) in m.items()}   # 原檔波峰（dBFS）：操作台拉桿再大也不會超過 −0.5 dBFS（不爆音）
+json.dump({'_說明': '每個聲音播放時要加減多少 dB（tools/loudness.py 產生，不要手改）', 'target': round(target, 1), 'db': out, 'peak': peak},
           open(os.path.join(SND, '_loudness.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 big = sorted(out.items(), key=lambda kv: kv[1])
 print(f'量了 {len(out)} 個聲音，目標響度 {target:.1f} dB')

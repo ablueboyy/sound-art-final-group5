@@ -215,4 +215,40 @@ function findSource(json, re) {
   return hit;
 }
 
-module.exports = { setup, fileURL };
+// 不重建、只修正：每層 Opacity 100%、Blend Mode Alpha、不 Bypass；每格 Opacity 100%。
+// 現場遇過：圖層預設混合模式不是 Alpha（蠟燭、人像、鐘看起來半透明）、bg 層透明度被動過
+async function fixLayers(t, which, { log = console.log } = {}) {
+  const layers = which === 'floor' ? C.FLOOR_LAYERS : C.WALL_LAYERS;
+  const base = `http://${t.host}:${t.httpPort || 8080}/api/v1`;
+  const req = async (method, path, body) => {
+    const r = await fetch(base + path, { method, signal: AbortSignal.timeout(8000), headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) throw new Error(`${method} ${path} → ${r.status}`);
+    const x = await r.text(); return x ? JSON.parse(x) : null;
+  };
+  log(`== ${which}：修正透明度（不重建、不換檔）`);
+  let comp;
+  try { comp = await req('GET', '/composition'); } catch (e) { log(`✕ 連不到 ${t.host}:${t.httpPort || 8080}：${e.message}`); return { ok: 0, bad: ['連不到'] }; }
+  const bad = []; let ok = 0;
+  const n = Math.min(layers.length, (comp.layers || []).length);
+  for (let i = 0; i < n; i++) {
+    const L = i + 1, name = layers[i].name, cur = comp.layers[i];
+    try {
+      await req('PUT', `/composition/layers/${L}`, { bypassed: { value: false }, video: { opacity: { value: 1 }, mixer: { 'Blend Mode': { value: 'Alpha' } } } });
+      const got = await req('GET', `/composition/layers/${L}`);
+      const bm = got?.video?.mixer?.['Blend Mode']?.value, op = got?.video?.opacity?.value, by = got?.bypassed?.value;
+      const was = `${cur?.video?.mixer?.['Blend Mode']?.value ?? '?'}／${Math.round((cur?.video?.opacity?.value ?? 1) * 100)}%`;
+      if ((bm !== undefined && bm !== 'Alpha') || (op !== undefined && op < 0.99) || by === true) { bad.push(`第 ${L} 層 ${name}`); log(`✕ 第 ${L} 層 ${name}：送了但沒改到（現在 ${bm}／${Math.round((op ?? 1) * 100)}%${by ? '／Bypass' : ''}）→ 手動改`); }
+      else { ok++; if (!/^Alpha／100%$/.test(was)) log(`   第 ${L} 層 ${name}：${was} → Alpha／100%`); }
+      // 每格的 Opacity 也拉回 100%（有東西的格子才改）
+      for (const [j, c] of (cur.clips || []).entries()) {
+        const o = c?.video?.opacity?.value;
+        if (o !== undefined && o < 0.99) { await req('PUT', `/composition/layers/${L}/clips/${j + 1}`, { video: { opacity: { value: 1 } } }); log(`   第 ${L} 層第 ${j + 1} 格：Opacity ${Math.round(o * 100)}% → 100%`); }
+      }
+    } catch (e) { bad.push(`第 ${L} 層 ${name}`); log(`✕ 第 ${L} 層 ${name}：${e.message}`); }
+  }
+  if ((comp.layers || []).length > layers.length) log(`!! composition 有 ${comp.layers.length} 層，比需要的 ${layers.length} 層多：多的層沒動，可能蓋住畫面`);
+  log(`== 完成：${ok} 層 OK${bad.length ? `、${bad.length} 層要手動（點層名稱 → Blend Mode 選 Alpha、Opacity 拉滿、B 不要亮）：${bad.join('、')}` : ''}`);
+  return { ok, bad };
+}
+
+module.exports = { setup, fileURL, fixLayers };

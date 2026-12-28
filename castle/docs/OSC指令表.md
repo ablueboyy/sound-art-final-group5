@@ -37,7 +37,7 @@
 | 清空圖層 | `/composition/layers/{L}/clear` | i 1，接著 i 0 |
 | 透明度 | `/composition/layers/{L}/video/opacity` | f 0–1 |
 | 旋轉（地板影子） | `/composition/layers/{L}/video/effects/transform/rotationz` | f 0–1，0.5＝0°（0＝−180°、1＝+180°） |
-| 字幕文字（wall） | `/composition/layers/{L}/clips/1/video/source/blocktextgenerator/text/params/lines` | s 目前要顯示的字（一個字一個字送） |
+| 字幕文字（wall） | `/composition/layers/{L}/clips/1/video/effects/textblock/effect/text/params/lines` | s 目前要顯示的字（一個字一個字送） |
 | 變亮（wall，選用） | （未設定） | f 0.5 平常、0.75 變亮 |
 
 圖層和格子編號見 [Arena 圖層表](Arena圖層表.md)。
