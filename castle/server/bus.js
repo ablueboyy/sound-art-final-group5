@@ -34,6 +34,7 @@ const MIX_CATS = [
   ['chapel',  '禮拜堂',              3, id => /chapel/.test(id)],
   ['move',    '走路／轉場',          0, id => ['walk', 'stairs', 'dawn'].includes(id)],
   ['hint',    '提示音（叮、亂報時）', 0, id => ['ding', 'clock_odd'].includes(id)],
+  ['bell',    '鐘聲（答對／答錯的鐘）', 0, id => /^bell_/.test(id)],
 ];
 const MIX_DEFAULT = Object.fromEntries(MIX_CATS.map(c => [c[0], c[2]]));
 const HEADROOM = -0.5;   // 拉桿再大，波峰也不超過 −0.5 dBFS（不爆音）：驚嚇 +12 就是「不爆音的最大聲」
@@ -208,7 +209,11 @@ class Bus {
   }
   bell(kind) {              // 'good' | 'bad' | 'odd'：PD 即時合成（主要的響聲約 2.5 秒，之後的餘音不算）
     if (!this._admit('bell_' + kind, 3, 2.5, true)) return;
-    if (this._via('bell_' + kind) === 'qlab') this._osc('qlab', `/cue/bell_${kind}/start`);
+    const id = 'bell_' + kind;
+    if (this._via(id) === 'qlab') this._osc('qlab', `/cue/${id}/start`);
+    // 預設播音檔（sound/bell_good.wav、bell_bad.wav，和模擬器同一個聲音），操作台「鐘聲」拉桿調得到；
+    // config 設 "bellVia": "pd" 就改回 Pd 即時合成（拉桿調不到）。沒有音檔的（odd）一律用 Pd
+    else if (this.cfg.bellVia !== 'pd' && C.SFX[id]) this._osc('pd', '/sound/play', [['s', id], ['f', 0], ['f', 1], ['f', this._level(id)], ['i', 0], ['i', 0]]);
     else this._osc('pd', '/sound/bell', [['s', kind]]);
     this._sim({ k: 'sound', cmd: 'bell', kind });
   }

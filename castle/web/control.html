@@ -119,7 +119,7 @@ let MIXK=[];
 let mixT=null;
 function buildMix(cats){
   if(JSON.stringify(cats)===JSON.stringify(MIXK))return;MIXK=cats;
-  $('mix').innerHTML=MIXK.map(([k,n])=>`<div class="row" style="margin:2px 0"><span style="width:11em">${n}</span><input type="range" id="mx-${k}" min="-24" max="12" step="1" style="flex:1"><b id="mv-${k}" style="width:4em;text-align:right">0 dB</b></div>`).join('')+'<p class="mute" style="margin:4px 0 0;font-size:12px">0＝自動補償後的原本音量；拉到 +12 也不會爆音（程式會擋在不破音的最大值）。鐘聲是 Pd 即時合成，不在這裡調</p>';
+  $('mix').innerHTML=MIXK.map(([k,n])=>`<div class="row" style="margin:2px 0"><span style="width:11em">${n}</span><input type="range" id="mx-${k}" min="-24" max="12" step="1" style="flex:1"><b id="mv-${k}" style="width:4em;text-align:right">0 dB</b></div>`).join('')+'<p class="mute" style="margin:4px 0 0;font-size:12px">0＝自動補償後的原本音量；拉到 +12 也不會爆音（程式會擋在不破音的最大值）</p>';
   MIXK.forEach(([k])=>{const r=$('mx-'+k);r.oninput=()=>{$('mv-'+k).textContent=(r.value>0?'+':'')+r.value+' dB';clearTimeout(mixT);mixT=setTimeout(()=>send({cmd:'mix',mix:Object.fromEntries(MIXK.map(([q])=>[q,+$('mx-'+q).value]))}),150)}});
 }
 function showMix(v,cats){if(cats)buildMix(cats);MIXK.forEach(([k])=>{if(v[k]==null)return;$('mx-'+k).value=v[k];$('mv-'+k).textContent=(v[k]>0?'+':'')+v[k]+' dB'})}
