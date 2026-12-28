@@ -19,7 +19,7 @@
     "wall": {
       "enabled": true,
       "host": "192.168.2.101",
-      "port": 7007,
+      "port": 7000,
       "via": "osc",
       "httpPort": 8080,
       "_說明": "wall（101）Arena 7.16：字幕一定要走 OSC（7.16 的 HTTP 改不了 Text Block 的字）；Arena 的 Preferences → OSC → Input port 是 7007"
