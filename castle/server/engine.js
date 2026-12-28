@@ -38,6 +38,7 @@ class Engine {
     this._clear(); this.bus.killTimers();
     this.s = this._fresh(); this.seg = null; this.vote = null; this.noTell = false;
     const b = this.bus;
+    b.wallState = {}; b.floorState = {}; b._lastTone = null; b._lastShadow = undefined; b._lastFloorLv = undefined;   // 開始／回到待機：每層都重新送一次（現場在 Arena 手動換過格子也會被接上）
     b.silence(); b.duck(1, 50); b.ambience('amb_gate'); b.clearSubtitle();
     b.show({ bg: 'gate', els: ['qr'] }); b.wallSet({ fx: null });
     b.floorSet({ tint: null, shadow: null, arrows: { f: null, l: null, r: null }, fx: null, dim: 0.5 });   // 箭頭只在走路的時候出現

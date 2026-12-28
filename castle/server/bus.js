@@ -164,6 +164,8 @@ class Bus {
     // 打字效果每個字都送一次，不逐字寫 Log；每句寫一行（送到哪、走 OSC 還是 HTTP）
     this.hub.log(`wall 字幕 ${tpl.replace('{L}', L)}「${line.text}」${w.enabled ? `→ ${w.via === 'http' ? 'HTTP' : 'OSC'} ${w.host}:${w.via === 'http' ? (w.httpPort || 8080) : w.port}` : '（wall 沒開，沒送）'}`, w.enabled);
     if (!w.enabled) return;
+    // 每句都重新接上字幕格（第 1 格）：Arena 裡有人點過別的格子、或格子被換過，字幕也不會不見
+    const con = this._addr('connect', L, 1); this._out('wall', con, [['i', 1]]); this._out('wall', con, [['i', 0]]);
     const send = s => this._out('wall', tpl.replace('{L}', L), [['s', s]]);
     const wrapped = wrapLines(chars, this.cfg.arena.wrap ?? 20);   // 一行最多 20 個字：超過的才平均拆成兩行（標點後優先）；Text Block 的 Size 調到 20 個字剛好滿版，就不會超出螢幕。config arena.wrap 可改，0＝不拆
     tt.at.forEach((t, i) => this.subTimers.push(setTimeout(() => send(wrapped.slice(0, i + 1).join('')), t * 1000)));
